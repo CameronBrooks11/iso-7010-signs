@@ -9,22 +9,24 @@ with the black artwork raised on top.
     just build                  # every sign, into out/*.3mf
     just build -D width=50      # any parameter in sign.scad
 
-For one sign, open `sign.scad` after a build and set `code` in the Customizer.
+For one sign, open `sign.scad` after a build and pick it by name in the
+Customizer.
 
-| Parameter | Default | What                                 |
-| --------- | ------- | ------------------------------------ |
-| `code`    | `W001`  | Sign code, matching a file in black/ |
-| `width`   | 100 mm  | Width of the sign                    |
-| `plate`   | 2 mm    | Thickness of the yellow plate        |
-| `raised`  | 0.6 mm  | Height of the black artwork above it |
+| Parameter | Default | What                                           |
+| --------- | ------- | ---------------------------------------------- |
+| `code`    | `W001`  | The sign, a dropdown of all 87 by name         |
+| `width`   | 100 mm  | Width of the sign, 20 to 300                   |
+| `plate`   | 2 mm    | Thickness of the yellow plate, 0.4 to 6        |
+| `raised`  | 0.6 mm  | Height of the black artwork above it, 0.2 to 3 |
 
 Each 3MF holds the plate and the artwork as two coloured parts. On a
 single-extruder printer, change filament at the height of the plate (2 mm by
 default).
 
 `flatten.py` cuts the yellow out of each SVG first, because OpenSCAD's import
-ignores colour. To add a sign, put its SVG in `source/`, check its build, and
-record its volumes with `python3 tests/check_3mf.py --record out/*.3mf`.
+ignores colour. To add a sign, put its SVG in `source/`, add it to the list on
+`code` in `sign.scad`, check its build, and record its volumes with
+`python3 tests/check_3mf.py --record out/*.3mf`.
 
 Needs OpenSCAD, Inkscape, Python 3 and just. `just check` and `just test` are
 the checks; `just images` renders the pictures here.
