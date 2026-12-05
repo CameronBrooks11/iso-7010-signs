@@ -43,3 +43,16 @@ fmt-check:
 # Check the source SVGs against their checksums, and the formatting
 check: fmt-check
     sha256sum --check --quiet source/SHA256SUMS
+
+# Build every sign and check its parts, size and cut-out
+test: flatten
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir=$(mktemp -d)
+    trap 'rm -r "$dir"' EXIT
+    for svg in source/*.svg; do
+        code=$(basename "$svg" .svg)
+        openscad --quiet --hardwarnings --enable=lazy-union -D "code=\"$code\"" -o "$dir/$code.3mf" sign.scad
+    done
+    python3 tests/check_3mf.py "$dir"/*.3mf
+    echo "$(ls "$dir" | wc -l) signs checked"
