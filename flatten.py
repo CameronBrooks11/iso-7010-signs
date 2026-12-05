@@ -17,10 +17,14 @@ SHAPES = {SVG + t for t in ("path", "rect", "circle", "ellipse", "polygon", "pol
 
 
 def inkscape(source, target, actions):
-    subprocess.run(
+    """Run the actions and export; Inkscape exits 0 even when an action fails."""
+    Path(target).unlink(missing_ok=True)
+    result = subprocess.run(
         ["inkscape", source, f"--actions={actions};export-filename:{target};export-plain-svg;export-do"],
-        check=True, capture_output=True,
+        check=True, capture_output=True, text=True,
     )
+    if not Path(target).exists():
+        sys.exit(f"inkscape wrote nothing for {source}:\n{result.stderr}")
 
 
 def inkscape_query(source):
