@@ -38,7 +38,9 @@ record its volumes with `python3 tests/check_3mf.py --record out/*.3mf`.
 Needs OpenSCAD, Inkscape 1.4, Python 3 and just. Inkscape's version decides the
 flattened shapes, and the recorded volumes come from 1.4.2: with 1.2.2, 14 M
 signs fail `just test`. `just check` and `just test` are the checks; `just
-images` renders the pictures here.
+images` renders the pictures here. `just compare`, which also needs ImageMagick,
+checks each sign's colours against a render of its source; run it after adding
+signs or changing `flatten.py`.
 
 ## The signs
 

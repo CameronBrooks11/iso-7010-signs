@@ -96,27 +96,32 @@ def read_record():
     return recorded
 
 
-args = sys.argv[1:]
-if args[:1] == ["--record"]:
-    # Adds or replaces the rows for the signs given, and only for sound builds.
-    if not args[1:]:
-        sys.exit("--record needs the 3MFs to record")
-    recorded = read_record() if RECORDED.exists() else {}
-    for path in args[1:]:
-        found = problems(path)
-        for problem in found:
-            print(f"{path}: {problem}")
-        if found:
-            sys.exit(f"{RECORDED.name} not changed")
-        recorded[Path(path).stem] = [volume for _, volume in meshes(path)]
-    rows = ("\t".join([code] + [f"{v:.3f}" for v in volumes]) + "\n" for code, volumes in sorted(recorded.items()))
-    RECORDED.write_text("".join(rows))
-    sys.exit(0)
+def main():
+    args = sys.argv[1:]
+    if args[:1] == ["--record"]:
+        # Adds or replaces the rows for the signs given, and only for sound builds.
+        if not args[1:]:
+            sys.exit("--record needs the 3MFs to record")
+        recorded = read_record() if RECORDED.exists() else {}
+        for path in args[1:]:
+            found = problems(path)
+            for problem in found:
+                print(f"{path}: {problem}")
+            if found:
+                sys.exit(f"{RECORDED.name} not changed")
+            recorded[Path(path).stem] = [volume for _, volume in meshes(path)]
+        rows = ("\t".join([code] + [f"{v:.3f}" for v in volumes]) + "\n" for code, volumes in sorted(recorded.items()))
+        RECORDED.write_text("".join(rows))
+        sys.exit(0)
 
-recorded = read_record()
-failed = 0
-for path in args:
-    for problem in problems(path, recorded):
-        print(f"{path}: {problem}")
-        failed += 1
-sys.exit(1 if failed or not args else 0)
+    recorded = read_record()
+    failed = 0
+    for path in args:
+        for problem in problems(path, recorded):
+            print(f"{path}: {problem}")
+            failed += 1
+    sys.exit(1 if failed or not args else 0)
+
+
+if __name__ == "__main__":
+    main()
