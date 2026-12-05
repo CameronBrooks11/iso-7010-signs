@@ -149,10 +149,13 @@ with tempfile.TemporaryDirectory() as tmp:
         actions += [f"object-set-attribute:id,artwork{k}", "select-clear"]
         actions += [f"select-by-id:artwork{k},clip{k}", "path-intersection", f"object-set-attribute:id,layer{k}", "select-clear"]
     actions += ["select-by-id:outline", "fit-canvas-to-selection", "select-clear"]
+    built = Path(tmp) / "built.svg"
+    inkscape(prepared, ";".join(actions + [f"export-filename:{built}", "export-plain-svg", "export-do"]), [built])
+    # One run per export: with all of them in one run, Inkscape 1.2.2 exported
+    # the outline and then reported layer1 "not found in document".
     targets = [out / f"{code}-{k}.svg" for k in range(len(raised) + 1)]
     for target, name in zip(targets, ["outline"] + [f"layer{k}" for k in range(1, len(raised) + 1)]):
-        actions += [f"export-filename:{target}", f"export-id:{name}", "export-id-only", "export-plain-svg", "export-do"]
-    inkscape(prepared, ";".join(actions), targets)
+        inkscape(built, f"export-filename:{target};export-id:{name};export-id-only;export-plain-svg;export-do", [target])
 
     # Size each page in mm, so the outline spans WIDTH and the layers line up.
     ET.register_namespace("", SVG[1:-1])
