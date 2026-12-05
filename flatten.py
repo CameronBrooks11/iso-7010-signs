@@ -292,11 +292,11 @@ def nonzero(holder, closed, emit):
 def open_stroke(subpath, width):
     """A closed subpath as an open one that runs back to its start and repeats
     its first segment, so the two ends overlap inside the stroke. OpenSCAD also
-    fills an open path whose ends meet, so ends closer than half the stroke's
-    width count as closed too."""
+    fills an open path whose ends meet (it filled ends 0.01 apart and stroked
+    ends 0.1 apart), so ends within 0.05 count as closed too."""
     if subpath[-1][0] == "Z":
         body = subpath[:-1]
-    elif math.dist(subpath[0][1:3], subpath[-1][-2:]) < width / 2:
+    elif math.dist(subpath[0][1:3], subpath[-1][-2:]) < 0.05:
         body = subpath
     else:
         return subpath
@@ -481,7 +481,10 @@ def measure(code):
         scad = Path(tmp) / "frame.scad"
         # use <> does not carry sign.scad's $fn, so set it: curves at another
         # resolution would give another box.
-        fn = re.search(r"^\$fn = (\d+);$", (ROOT / "sign.scad").read_text(encoding="utf-8"), re.M)[1]
+        fn = re.search(r"^\$fn\s*=\s*(\d+)\s*;", (ROOT / "sign.scad").read_text(encoding="utf-8"), re.M)
+        if fn is None:
+            sys.exit("flatten.py reads $fn from a line '$fn = <number>;' in sign.scad, and found none")
+        fn = fn[1]
         scad.write_text(f'use <{ROOT / "sign.scad"}>\n$fn = {fn};\noutline("{code}");\n')
         result = subprocess.run(["openscad", "--quiet", "--summary", "all", "--summary-file", "-",
                                  "-o", str(Path(tmp) / "frame.svg"), str(scad)], capture_output=True, text=True)

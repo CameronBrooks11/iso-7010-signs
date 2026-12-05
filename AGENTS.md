@@ -78,7 +78,7 @@ Run `just check && just test` before committing.
   stroked path that is closed or whose ends meet, and joins the strokes of one
   path's subpaths even-odd, so overlapping strokes leave holes. `flatten.py`
   works around each, and its docstring says how. It also ignores
-  `stroke-miterlimit`, which moves no sign measurably. `$fn` in `sign.scad` sets how
+  `stroke-miterlimit`, which `flatten.py` does not work around. `$fn` in `sign.scad` sets how
   finely arcs are drawn; at 96 a circle drawn with arcs is within 0.1% of its
   area.
 
