@@ -1,5 +1,15 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
+# Build every sign into out/, passing any options to OpenSCAD: just build -D width=50
+build *options:
+    mkdir -p out
+    for svg in source/*.svg; do \
+        code=$(basename "$svg" .svg); \
+        echo "$code"; \
+        python3 flatten.py "$svg" "black/$code.svg"; \
+        openscad --quiet --enable=lazy-union -D "code=\"$code\"" {{options}} -o "out/$code.3mf" sign.scad; \
+    done
+
 # Download the missing source SVGs, optionally giving Wikimedia an email or URL as contact
 fetch contact='':
     while IFS=$'\t' read -r code licence url; do \
