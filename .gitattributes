@@ -1,0 +1,7 @@
+# Normalize line endings; checkout/commit as LF
+* text=auto eol=lf
+
+# Downloaded artwork, kept byte for byte to match SHA256SUMS
+source/*.svg -text
+
+*.png binary
