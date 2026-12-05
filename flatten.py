@@ -46,7 +46,7 @@ def inkscape_query(source):
 
 def shapes(element, fill="#000000"):
     """Yield (shape, fill) in paint order, with fill inherited from the parents."""
-    style = re.search(r"(?:^|;)\s*fill:\s*([^;]+)", element.get("style", ""))
+    style = re.search(r"(?:^|;)\s*fill\s*:\s*([^;]+)", element.get("style", ""))
     fill = (style[1] if style else element.get("fill", fill)).strip().lower()
     if element.tag in SHAPES:
         yield element, fill
