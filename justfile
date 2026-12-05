@@ -1,5 +1,9 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
+# Show the recipes
+default:
+    @just --list
+
 # Build every sign into out/, passing any options to OpenSCAD: just build -D width=50
 build *options:
     mkdir -p out
@@ -20,6 +24,14 @@ fetch contact='':
     done < source/SOURCES.tsv
     sha256sum source/*.svg > source/SHA256SUMS
 
-# Check the source SVGs against their recorded checksums
-check:
+# Format the .scad files
+fmt:
+    git ls-files '*.scad' | xargs topiary format
+
+# Check the .scad formatting without changing it
+fmt-check:
+    git ls-files '*.scad' | xargs -n1 topiary format --check
+
+# Check the source SVGs against their checksums, and the formatting
+check: fmt-check
     sha256sum --check --quiet source/SHA256SUMS
