@@ -1,9 +1,9 @@
 # ISO 7010 safety signs
 
 Printable ISO 7010 safety signs generated with OpenSCAD from SVG artwork: a
-plate in the sign's colour with the artwork raised on top. So far the safe
-condition (E), fire protection (F), mandatory (M) and warning (W) signs, 251 in
-all.
+plate in the sign's colour with the artwork raised on top: all 332 signs of the
+standard, safe condition (E), fire protection (F), mandatory (M), prohibition
+(P) and warning (W).
 
 ![W012 electricity sign, rendered](docs/img/sign.png)
 
@@ -16,7 +16,7 @@ Customizer.
 
 | Parameter | Default | What                                           |
 | --------- | ------- | ---------------------------------------------- |
-| `code`    | `W001`  | The sign, a dropdown of all 251 by name        |
+| `code`    | `W001`  | The sign, a dropdown of all 332 by name        |
 | `width`   | 100 mm  | Width of the sign, 20 to 300                   |
 | `plate`   | 2 mm    | Thickness of the plate, 0.4 to 6               |
 | `raised`  | 0.6 mm  | Height of each raised colour, 0.2 to 3         |
@@ -24,7 +24,8 @@ Customizer.
 Each 3MF holds the plate and one part per raised colour, each part stacked
 `raised` higher than the one before. On a single-extruder printer, change
 filament at the top of the plate (2 mm by default) and at the top of each
-raised part but the last.
+raised part but the last: a P sign prints white, then black from 2 mm, then red
+from 2.6 mm, the red sitting on a band of black.
 
 `flatten.py` splits each SVG into one outline per printed colour first, because
 OpenSCAD's import ignores colour. The `schemes` list in `sign.scad` gives each
@@ -48,6 +49,10 @@ the checks; `just images` renders the pictures here.
 ### Mandatory (M): white on blue
 
 ![The 72 mandatory signs](docs/img/gallery-M.png)
+
+### Prohibition (P): black on white, red ring and bar on top
+
+![The 81 prohibition signs](docs/img/gallery-P.png)
 
 ### Warning (W): black on yellow
 
