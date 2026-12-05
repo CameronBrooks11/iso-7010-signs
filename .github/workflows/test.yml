@@ -53,9 +53,23 @@ jobs:
           sudo install -m 755 "$RUNNER_TEMP/$name/topiary" /usr/local/bin/topiary
           topiary prefetch openscad
 
+      # Inkscape's version decides flatten.py's output, and the recorded volumes
+      # come from 1.4.2: apt's 1.2.2 gave 14 M signs more white, M004 three
+      # times as much. Pinned by the checksum inkscape.org publishes.
       - name: Install Inkscape
+        env:
+          INKSCAPE_URL: "https://inkscape.org/gallery/item/56343/Inkscape-ebf0e94-x86_64.AppImage"
+          INKSCAPE_SHA256: "99c333c03ce77e207942ddcd5c8a5b77cde89959a23651bc7872ae880cf4ba6b"
         run: |
-          sudo apt-get install -y -qq inkscape
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/inkscape.AppImage" "$INKSCAPE_URL"
+          echo "$INKSCAPE_SHA256  $RUNNER_TEMP/inkscape.AppImage" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/inkscape.AppImage"
+          # Its own directory: the OpenSCAD step already extracted to squashfs-root.
+          mkdir "$RUNNER_TEMP/inkscape"
+          (cd "$RUNNER_TEMP/inkscape" && ../inkscape.AppImage --appimage-extract > /dev/null)
+          printf '#!/bin/sh\nexec "%s/inkscape/squashfs-root/AppRun" "$@"\n' "$RUNNER_TEMP" | sudo tee /usr/local/bin/inkscape > /dev/null
+          sudo chmod +x /usr/local/bin/inkscape
           inkscape --version
 
       - name: Install just
