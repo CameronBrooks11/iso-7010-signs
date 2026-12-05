@@ -40,6 +40,11 @@ def problems(path):
             found.append(f"{name} is {x1 - x0:.3f} x {y1 - y0:.3f} mm, expected {size[0]} x {size[1]}")
         if abs(z0 - z[0]) > TOLERANCE or abs(z1 - z[1]) > TOLERANCE:
             found.append(f"{name} spans z {z0:.3f} to {z1:.3f}, expected {z[0]} to {z[1]}")
+    # A rounded triangle fills a little over half its bounding box: more means
+    # something outside the border widened the plate's hull.
+    fill = (plate_volume / PLATE) / (WIDTH * HEIGHT)
+    if not 0.52 < fill < 0.55:
+        found.append(f"plate fills {fill:.1%} of its bounding box, not a triangle's share")
     # The artwork's footprint against the plate's: near 1 means the yellow was not cut out.
     coverage = (art_volume / RAISED) / (plate_volume / PLATE)
     if not 0.05 < coverage < 0.9:
