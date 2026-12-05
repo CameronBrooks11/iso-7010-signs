@@ -37,6 +37,6 @@ test: flatten
 compare: flatten
     python3 tests/compare_sources.py --all
 
-# Render the README pictures into docs/img/: one sign, and a gallery per category
+# Render the README pictures into assets/: one sign, and a gallery per category
 images: flatten
     python3 scripts/images.py

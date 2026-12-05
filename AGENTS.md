@@ -26,13 +26,13 @@ scripts/flatten.py         # source/<code>.svg → layers/<code>.svg, one elemen
 scripts/render.py          # build every sign into a directory, in parallel; just build, and the checks' --all
 scripts/fetch.py           # download missing sources, rewrite SHA256SUMS; just fetch
 scripts/images.py          # the README pictures; just images
+scripts/gallery.scad       # signs in a grid; just images renders one per category
 source/                    # downloaded artwork, SOURCES.tsv (licence, URL), SHA256SUMS
 tests/check_3mf.py         # reads built 3MFs: parts, size, shape, cut-out; --all builds them first
 tests/check_customizer.py  # the sign dropdown matches source/, labels intact
 tests/compare_sources.py   # each sign's colours against an Inkscape render of its source; --all builds them first
 tests/volumes.tsv          # each sign's plate and raised part volumes, checked to 0.5%
-docs/gallery.scad          # signs in a grid; just images renders one per category
-docs/img/                  # README pictures, rendered by just images
+assets/                    # README pictures, rendered by just images
 docs-site.yml              # the docs site: README as home page, sign.scad on a Model page
 layers/, out/              # generated, ignored
 ```
@@ -44,7 +44,7 @@ just check           # SHA256SUMS, topiary fmt-check, the Customizer sign list
 just test            # build every sign to a temp dir and check each 3MF
 just build           # every sign into out/; options pass to OpenSCAD
 just fmt             # format the .scad files
-just images          # re-render docs/img/
+just images          # re-render assets/
 just compare         # each sign's colours against a render of its source; needs Inkscape and ImageMagick
 just fetch           # download any SVG in SOURCES.tsv that is missing
 ```
