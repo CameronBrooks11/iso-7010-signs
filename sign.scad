@@ -15,7 +15,7 @@ raised = 0.6; // [0.2:0.2:3]
 
 /* [Hidden] */
 
-$fn = 24;
+$fn = 96;
 // Colours as drawn in the Commons sources
 palette = [["black", "#000000"], ["white", "#FFFFFF"], ["yellow", "#F9A800"], ["red", "#9B2423"], ["green", "#237F52"], ["blue", "#005387"]];
 // Per category: code letter, plate colour, raised colours from the bottom up, and

@@ -8,11 +8,13 @@ paint. Writes layers/<code>.svg and layers/index.scad, which lists each sign's
 areas in paint order and the box they fill, as OpenSCAD measures it.
 
 This also does what OpenSCAD's import does not, as probed on 2026.10: it fills
-a closed shape that is only stroked and drops the stroke of a filled one, so a
-stroke is written as an open path; it imports shapes with fill="none" or
-display:none, so those are dropped; it ignores clip-path, so each clip is
-copied out of <defs> for sign.scad to intersect with; and it fills every path
-even-odd, so a nonzero path is split into its subpaths by winding.
+a stroked path that is closed or whose ends meet, and drops the stroke of a
+filled one, so a stroke is written as an open path that overlaps its own start;
+it joins the strokes of one path's subpaths even-odd, so each subpath's stroke
+is its own element; it imports shapes with fill="none" and, by id, display:none,
+so those are dropped; it ignores clip-path, so each clip is copied out of <defs>
+for sign.scad to intersect with; and it fills every path even-odd, so a nonzero
+path is split into its contours by winding.
 Usage: flatten.py source/W001.svg ...
 """
 import copy
@@ -172,6 +174,8 @@ def parse_path(d):
             x, y = number() + dx, number() + dy
             segments.append(("A", rx, ry, rotation, large, sweep, x, y))
             last_control = None
+        else:
+            sys.exit(f"unexpected path data after {command!r}: {tokens[i]!r}")
     return segments
 
 
@@ -285,12 +289,17 @@ def nonzero(holder, closed, emit):
     return [[ids[k], [ids[j] for j in range(len(closed)) if parent[j] == k]] for k in range(len(closed)) if winding(k) != 0]
 
 
-def open_stroke(subpath):
+def open_stroke(subpath, width):
     """A closed subpath as an open one that runs back to its start and repeats
-    its first segment, so the two ends overlap inside the stroke."""
-    if subpath[-1][0] != "Z":
+    its first segment, so the two ends overlap inside the stroke. OpenSCAD also
+    fills an open path whose ends meet, so ends closer than half the stroke's
+    width count as closed too."""
+    if subpath[-1][0] == "Z":
+        body = subpath[:-1]
+    elif math.dist(subpath[0][1:3], subpath[-1][-2:]) < width / 2:
+        body = subpath
+    else:
         return subpath
-    body = subpath[:-1]
     if len(body) < 2:
         return body
     start, end = body[0][1:3], body[-1][-2:]
@@ -434,8 +443,11 @@ def flatten(source):
                 sys.exit(f"{code}: unsupported stroke {stroke}")
             ends = ";".join(f"{k}:{mine[k]}" for k in ("stroke-linecap", "stroke-linejoin", "stroke-miterlimit") if k in mine)
             style = f"fill:none;stroke:#000;stroke-width:{width:.6g}" + (f";{ends}" if ends else "")
-            segments = [s for p in pieces for s in open_stroke(p)]
-            areas.append([nearest(stroke, palette), [[emit(holder, segments, style), []]], clip_ids])
+            # One element per subpath: OpenSCAD joins the strokes of one path's
+            # subpaths even-odd, so where two overlap, as E059's rungs and rails
+            # do, the overlap would be a hole.
+            parts = [[emit(holder, open_stroke(p, width), style), []] for p in pieces]
+            areas.append([nearest(stroke, palette), parts, clip_ids])
 
     walk(root, out, {}, [])
     if not any(a[0] in raised for a in areas):
@@ -467,7 +479,10 @@ def measure(code):
     """The box of the sign's areas, as OpenSCAD's own summary of the geometry gives it."""
     with tempfile.TemporaryDirectory() as tmp:
         scad = Path(tmp) / "frame.scad"
-        scad.write_text(f'use <{ROOT / "sign.scad"}>\noutline("{code}");\n')
+        # use <> does not carry sign.scad's $fn, so set it: curves at another
+        # resolution would give another box.
+        fn = re.search(r"^\$fn = (\d+);$", (ROOT / "sign.scad").read_text(encoding="utf-8"), re.M)[1]
+        scad.write_text(f'use <{ROOT / "sign.scad"}>\n$fn = {fn};\noutline("{code}");\n')
         result = subprocess.run(["openscad", "--quiet", "--summary", "all", "--summary-file", "-",
                                  "-o", str(Path(tmp) / "frame.svg"), str(scad)], capture_output=True, text=True)
     if result.returncode or not result.stdout.strip().startswith("{"):
@@ -485,7 +500,8 @@ def main():
     changed = []
     for source in sources:
         done = OUT / f"{source.stem}.json"
-        if source.stem in rows and done.stat().st_mtime > max(source.stat().st_mtime, newest):
+        if (source.stem in rows and (OUT / f"{source.stem}.svg").exists()
+                and done.stat().st_mtime > max(source.stat().st_mtime, newest)):
             continue
         print(source)
         rows[source.stem] = flatten(source) | {"frame": [0, 0, 1, 1]}

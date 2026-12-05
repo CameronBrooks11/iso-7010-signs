@@ -73,11 +73,14 @@ Run `just check && just test` before committing.
 - A change to `flatten.py` that moves a recorded volume fails `just test`.
   Re-record only after looking at what moved, and say why in the commit.
 - OpenSCAD's SVG import, as probed on 2026.10, ignores colour, `fill="none"`,
-  `display:none`, clip paths and `fill-rule` (it fills even-odd), drops the
-  stroke of a filled shape, and fills a closed shape that is only stroked.
-  `flatten.py` works around each, and its docstring says how. It does not work
-  around miter limits: OpenSCAD cuts a sharp miter shorter than SVG does, which
-  leaves M032 and E059 about 0.005 to 0.008 of the plate off their sources.
+  clip paths and `fill-rule` (it fills even-odd), imports by id an element
+  hidden with `display:none`, drops the stroke of a filled shape, fills a
+  stroked path that is closed or whose ends meet, and joins the strokes of one
+  path's subpaths even-odd, so overlapping strokes leave holes. `flatten.py`
+  works around each, and its docstring says how. It also ignores
+  `stroke-miterlimit`, which moves no sign measurably. `$fn` in `sign.scad` sets how
+  finely arcs are drawn; at 96 a circle drawn with arcs is within 0.1% of its
+  area.
 
 ## Constraints
 
