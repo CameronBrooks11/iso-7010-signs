@@ -27,7 +27,7 @@ filament at the top of the plate (2 mm by default) and at the top of each
 raised part but the last: a P sign prints white, then black from 2 mm, then red
 from 2.6 mm, the red sitting on a band of black.
 
-OpenSCAD's SVG import ignores colour, so `flatten.py` first rewrites each SVG
+OpenSCAD's SVG import ignores colour, so `scripts/flatten.py` first rewrites each SVG
 with every painted area as its own element and lists their colours in
 `layers/index.scad`; `sign.scad` imports the areas by id and combines them in
 paint order. The `schemes` list in `sign.scad` gives each category's plate
@@ -41,7 +41,7 @@ Needs OpenSCAD, Python 3 (the standard library only) and just. `just check` and
 `just test` are the checks; `just images` renders the pictures here. `just
 compare` checks each sign's colours against a render of its source by Inkscape,
 mapped by ImageMagick, so it needs both; run it after adding signs or changing
-`flatten.py`.
+`scripts/flatten.py`.
 
 ## The signs
 

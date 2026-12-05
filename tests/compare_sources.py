@@ -6,7 +6,8 @@ is compared with its share of the source rendered by Inkscape, each pixel
 mapped to the nearest palette colour by ImageMagick. A shape lost or added in
 flattening moves a share far more than the edges of a render do.
 
-Usage: compare_sources.py out/W001.3mf ...  (built with sign.scad's defaults)
+Usage: compare_sources.py --all                build every sign into a temporary directory and compare it
+       compare_sources.py out/W001.3mf ...  (built with sign.scad's defaults)
 """
 import json
 import re
@@ -16,7 +17,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from check_3mf import PLATE, RAISED, SCAD, SCHEMES, meshes
+from check_3mf import PLATE, RAISED, SCAD, SCHEMES, meshes, render
 
 ROOT = Path(__file__).resolve().parent.parent
 PALETTE = dict(json.loads(re.search(r"^palette = (.*);$", SCAD, re.M)[1]))
@@ -61,6 +62,8 @@ def problems(path, palette_png, tmp):
 def main():
     paths = sys.argv[1:]
     with tempfile.TemporaryDirectory() as tmp:
+        if paths == ["--all"]:
+            paths = render(Path(tmp) / "signs")
         palette_png = Path(tmp) / "palette.png"
         swatches = [f"xc:{hex}" for hex in list(PALETTE.values()) + [PAGE]]
         subprocess.run(["magick", "-size", "1x1", *swatches, "+append", str(palette_png)], check=True)

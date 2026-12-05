@@ -3,13 +3,17 @@
 and heights, the plate's shape, the colours cut out, and the volumes recorded
 in volumes.tsv.
 
-Usage: check_3mf.py out/W001.3mf ...           (built with sign.scad's defaults)
+Usage: check_3mf.py --all                      build every sign into a temporary directory and check it
+       check_3mf.py out/W001.3mf ...           (built with sign.scad's defaults)
        check_3mf.py --record out/W001.3mf ...  rewrite volumes.tsv from these
 """
 import json
 import re
 import sys
+import tempfile
 import zipfile
+from concurrent.futures import ProcessPoolExecutor
+from itertools import repeat
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -19,6 +23,8 @@ NS = {"m": "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
 # its extreme, so a sign with rounded corners is that much under size.
 TOLERANCE = 0.05
 SCAD = (Path(__file__).parent.parent / "sign.scad").read_text(encoding="utf-8")
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from render import render
 SCHEMES = {s[0]: s for s in json.loads(re.search(r"^schemes = (.*);$", SCAD, re.M)[1])}
 # The share of its bounding box a category's plate fills: a rounded triangle a
 # little over half, a circle pi/4, a square all of it. More means something
@@ -114,13 +120,25 @@ def main():
         RECORDED.write_text("".join(rows))
         sys.exit(0)
 
+    if args == ["--all"]:
+        with tempfile.TemporaryDirectory() as tmp:
+            sys.exit(check(render(tmp), "checked"))
+    sys.exit(check(args))
+
+
+def check(paths, done=None):
+    """Print each problem; return the exit status."""
     recorded = read_record()
     failed = 0
-    for path in args:
-        for problem in problems(path, recorded):
+    with ProcessPoolExecutor() as pool:  # reading a mesh is the slow part, and each file is separate
+        results = list(pool.map(problems, paths, repeat(recorded), chunksize=8))
+    for path, found in zip(paths, results):
+        for problem in found:
             print(f"{path}: {problem}")
             failed += 1
-    sys.exit(1 if failed or not args else 0)
+    if done:
+        print(f"{len(paths)} signs {done}")
+    return 1 if failed or not paths else 0
 
 
 if __name__ == "__main__":
