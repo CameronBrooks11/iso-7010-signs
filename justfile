@@ -4,13 +4,13 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @just --list
 
-# Cut the yellow out of each source SVG into black/, skipping those already done
+# Split each source SVG into layers/, one file per printed colour, skipping those already done
 flatten:
     for svg in source/*.svg; do \
-        target="black/$(basename "$svg")"; \
-        [ "$target" -nt "$svg" ] && [ "$target" -nt flatten.py ] && continue; \
-        echo "$target"; \
-        python3 flatten.py "$svg" "$target"; \
+        target="layers/$(basename "$svg" .svg)-0.svg"; \
+        [ "$target" -nt "$svg" ] && [ "$target" -nt flatten.py ] && [ "$target" -nt sign.scad ] && continue; \
+        echo "$svg"; \
+        python3 flatten.py "$svg" layers; \
     done
 
 # Build every sign into out/, passing any options to OpenSCAD: just build -D width=50
@@ -66,4 +66,4 @@ test: flatten
 # Render the README pictures into docs/img/
 images: flatten
     openscad --quiet --enable=lazy-union -D 'code="W012"' --imgsize=900,700 --camera=0,0,0,40,0,15,0 --viewall --autocenter --projection=p --colorscheme=Tomorrow -o docs/img/sign.png sign.scad
-    openscad --quiet -D "codes=[$(ls source/*.svg | xargs -n1 basename -s .svg | sed 's/.*/"&"/' | paste -sd,)]" --imgsize=1600,1300 --camera=495,-400,0,0,0,0,2300 --projection=o --colorscheme=Tomorrow -o docs/img/gallery.png docs/gallery.scad
+    openscad --quiet -D "codes=[$(ls source/*.svg | xargs -n1 basename -s .svg | sed 's/.*/"&"/' | paste -sd,)]" --imgsize=1600,1300 --camera=545,-356,0,0,0,0,2300 --projection=o --colorscheme=Tomorrow -o docs/img/gallery.png docs/gallery.scad
