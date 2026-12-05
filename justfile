@@ -4,13 +4,21 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @just --list
 
+# Cut the yellow out of each source SVG into black/, skipping those already done
+flatten:
+    for svg in source/*.svg; do \
+        target="black/$(basename "$svg")"; \
+        [ "$target" -nt "$svg" ] && [ "$target" -nt flatten.py ] && continue; \
+        echo "$target"; \
+        python3 flatten.py "$svg" "$target"; \
+    done
+
 # Build every sign into out/, passing any options to OpenSCAD: just build -D width=50
-build *options:
+build *options: flatten
     mkdir -p out
     for svg in source/*.svg; do \
         code=$(basename "$svg" .svg); \
         echo "$code"; \
-        python3 flatten.py "$svg" "black/$code.svg"; \
         openscad --quiet --enable=lazy-union -D "code=\"$code\"" {{options}} -o "out/$code.3mf" sign.scad; \
     done
 
