@@ -56,3 +56,8 @@ test: flatten
     done
     python3 tests/check_3mf.py "$dir"/*.3mf
     echo "$(ls "$dir" | wc -l) signs checked"
+
+# Render the README pictures into docs/img/
+images: flatten
+    openscad --quiet --enable=lazy-union -D 'code="W012"' --imgsize=900,700 --camera=0,0,0,40,0,15,0 --viewall --autocenter --projection=p --colorscheme=Tomorrow -o docs/img/sign.png sign.scad
+    openscad --quiet -D "codes=[$(ls source/*.svg | xargs -n1 basename -s .svg | sed 's/.*/"&"/' | paste -sd,)]" --imgsize=1600,1300 --camera=495,-400,0,0,0,0,2300 --projection=o --colorscheme=Tomorrow -o docs/img/gallery.png docs/gallery.scad
