@@ -63,7 +63,19 @@ test: flatten
     python3 tests/check_3mf.py "$dir"/*.3mf
     echo "$(ls "$dir" | wc -l) signs checked"
 
-# Render the README pictures into docs/img/
+# Render the README pictures into docs/img/: one sign, and a gallery per category
 images: flatten
+    #!/usr/bin/env bash
+    set -euo pipefail
     openscad --quiet --enable=lazy-union -D 'code="W012"' --imgsize=900,700 --camera=0,0,0,40,0,15,0 --viewall --autocenter --projection=p --colorscheme=Tomorrow -o docs/img/sign.png sign.scad
-    openscad --quiet -D "codes=[$(ls source/*.svg | xargs -n1 basename -s .svg | sed 's/.*/"&"/' | paste -sd,)]" --imgsize=1600,1300 --camera=545,-356,0,0,0,0,2300 --projection=o --colorscheme=Tomorrow -o docs/img/gallery.png docs/gallery.scad
+    for category in $(ls source/*.svg | xargs -n1 basename | cut -c1 | sort -u); do
+        codes=$(ls source/"$category"*.svg | xargs -n1 basename -s .svg)
+        rows=$(( ($(echo "$codes" | wc -l) + 9) / 10 ))
+        # Ten 100 mm signs to a row at a 110 mm pitch, 1130 mm across with the
+        # margin; an orthographic view at distance d shows 0.398 d of height.
+        height=$(( rows * 110 + 30 ))
+        openscad --quiet -D "codes=[$(echo "$codes" | sed 's/.*/"&"/' | paste -sd,)]" \
+            --imgsize=1600,$(( 1600 * height / 1130 )) --projection=o --colorscheme=Tomorrow \
+            --camera=545,$(( (100 - (rows - 1) * 110) / 2 )),0,0,0,0,$(( height * 1000 / 398 )) \
+            -o "docs/img/gallery-$category.png" docs/gallery.scad
+    done

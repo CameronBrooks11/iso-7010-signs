@@ -21,8 +21,9 @@ TOLERANCE = 0.05
 SCAD = (Path(__file__).parent.parent / "sign.scad").read_text(encoding="utf-8")
 SCHEMES = {s[0]: s for s in json.loads(re.search(r"^schemes = (.*);$", SCAD, re.M)[1])}
 # The share of its bounding box a category's plate fills: a rounded triangle a
-# little over half. More means something outside the border widened the hull.
-FILL = {"W": (0.52, 0.55)}
+# little over half, a square all of it. More means something outside the border
+# widened the hull.
+FILL = {"F": (0.99, 1.01), "W": (0.52, 0.55)}
 RECORDED = Path(__file__).with_name("volumes.tsv")
 # A build may differ from the record by this fraction of a part's volume, room
 # for other Inkscape and OpenSCAD versions. A lost or stray mark moves it more.
@@ -52,11 +53,13 @@ def problems(path, recorded=None):
     names = ["plate"] + raised
     (plate_box, plate_volume), (art_box, art_volume) = parts[0], parts[1]
     found = []
-    (x0, x1), (y0, y1), _ = plate_box
-    height = y1 - y0
+    (px0, px1), (py0, py1), _ = plate_box
+    height = py1 - py0
+    if abs(px1 - px0 - WIDTH) > TOLERANCE or (aspect and abs(height - WIDTH * aspect) > TOLERANCE):
+        found.append(f"plate is {px1 - px0:.3f} x {height:.3f} mm, expected {WIDTH} wide" + (f" and {WIDTH * aspect} high" if aspect else ""))
     for k, (name, ((x0, x1), (y0, y1), (z0, z1))) in enumerate(zip(names, (box for box, _ in parts))):
-        if abs(x1 - x0 - WIDTH) > TOLERANCE or (aspect and abs(y1 - y0 - WIDTH * aspect) > TOLERANCE):
-            found.append(f"{name} is {x1 - x0:.3f} x {y1 - y0:.3f} mm, expected {WIDTH} wide" + (f" and {WIDTH * aspect} high" if aspect else ""))
+        if k and (x0 < px0 - TOLERANCE or x1 > px1 + TOLERANCE or y0 < py0 - TOLERANCE or y1 > py1 + TOLERANCE):
+            found.append(f"{name} spans x {x0:.3f} to {x1:.3f}, y {y0:.3f} to {y1:.3f}, outside the plate")
         z = (0, PLATE) if k == 0 else (PLATE + (k - 1) * RAISED, PLATE + k * RAISED)
         if abs(z0 - z[0]) > TOLERANCE or abs(z1 - z[1]) > TOLERANCE:
             found.append(f"{name} spans z {z0:.3f} to {z1:.3f}, expected {z[0]} to {z[1]}")
