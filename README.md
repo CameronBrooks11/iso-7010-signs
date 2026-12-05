@@ -23,7 +23,8 @@ single-extruder printer, change filament at the height of the plate (2 mm by
 default).
 
 `flatten.py` cuts the yellow out of each SVG first, because OpenSCAD's import
-ignores colour. To add a sign, put its SVG in `source/`.
+ignores colour. To add a sign, put its SVG in `source/`, check its build, and
+record its volumes with `python3 tests/check_3mf.py --record out/*.3mf`.
 
 Needs OpenSCAD, Inkscape, Python 3 and just. `just check` and `just test` are
 the checks; `just images` renders the pictures here.

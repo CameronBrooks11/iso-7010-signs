@@ -22,7 +22,8 @@ black artwork raised on top, exported as a two-part 3MF per sign.
 sign.scad            # the sign, parameters at the top with Customizer comments
 flatten.py           # source/<code>.svg → black/<code>.svg, black area only
 source/              # downloaded artwork, SOURCES.tsv (licence, URL), SHA256SUMS
-tests/check_3mf.py   # reads built 3MFs: parts, size, cut-out
+tests/check_3mf.py   # reads built 3MFs: parts, size, shape, cut-out
+tests/volumes.tsv    # each sign's plate and artwork volume, checked to 0.5%
 docs/gallery.scad    # every sign in a grid, for the README
 docs/img/            # README pictures, rendered by just images
 black/, out/         # generated, ignored
@@ -48,7 +49,10 @@ Run `just check && just test` before committing.
   object, which `just test` rejects.
 - Re-run `just images` after a change that alters how a sign looks.
 - A new sign is a row in `source/SOURCES.tsv` plus `just fetch`, which
-  rewrites `SHA256SUMS`.
+  rewrites `SHA256SUMS`. Look at its build, then record its volumes:
+  `python3 tests/check_3mf.py --record out/*.3mf`.
+- A change to `flatten.py` that moves a recorded volume fails `just test`.
+  Re-record only after looking at what moved, and say why in the commit.
 
 ## Constraints
 

@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
-"""Check built signs: two parts, the stated size, and the yellow cut out.
+"""Check built signs: two parts, the stated size, a triangular plate, the
+yellow cut out, and the volumes recorded in volumes.tsv.
 
-Usage: check_3mf.py out/W001.3mf ...  (built with sign.scad's defaults)
+Usage: check_3mf.py out/W001.3mf ...           (built with sign.scad's defaults)
+       check_3mf.py --record out/W001.3mf ...  rewrite volumes.tsv from these
 """
 import sys
 import zipfile
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 WIDTH, HEIGHT, PLATE, RAISED = 100, 87.5, 2, 0.6
 NS = {"m": "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
 TOLERANCE = 1e-3
+RECORDED = Path(__file__).with_name("volumes.tsv")
+# A build may differ from the record by this fraction of a part's volume, room
+# for other Inkscape and OpenSCAD versions. A lost or stray mark moves it more.
+VOLUME_TOLERANCE = 0.005
 
 
 def meshes(path):
@@ -25,7 +32,7 @@ def meshes(path):
         yield box, volume
 
 
-def problems(path):
+def problems(path, recorded):
     parts = list(meshes(path))
     if len(parts) != 2:
         return [f"{len(parts)} objects, expected the plate and the artwork"]
@@ -49,12 +56,33 @@ def problems(path):
     coverage = (art_volume / RAISED) / (plate_volume / PLATE)
     if not 0.05 < coverage < 0.9:
         found.append(f"artwork covers {coverage:.0%} of the plate")
+    # Against the record, which catches artwork clipped or added by flattening.
+    code = Path(path).stem
+    if code not in recorded:
+        found.append(f"no volumes recorded in {RECORDED.name}; check the sign, then --record")
+    else:
+        for name, volume, expected in zip(("plate", "artwork"), (plate_volume, art_volume), recorded[code]):
+            if abs(volume - expected) > VOLUME_TOLERANCE * expected:
+                found.append(f"{name} is {volume:.3f} mm3, recorded {expected:.3f}")
     return found
 
 
+args = sys.argv[1:]
+if args[:1] == ["--record"]:
+    lines = []
+    for path in args[1:]:
+        volumes = [volume for _, volume in meshes(path)]
+        lines.append("\t".join([Path(path).stem] + [f"{v:.3f}" for v in volumes]))
+    RECORDED.write_text("".join(f"{line}\n" for line in sorted(lines)))
+    sys.exit(0 if args[1:] else 1)
+
+recorded = {}
+for line in RECORDED.read_text().splitlines():
+    code, *volumes = line.split("\t")
+    recorded[code] = [float(v) for v in volumes]
 failed = 0
-for path in sys.argv[1:]:
-    for problem in problems(path):
+for path in args:
+    for problem in problems(path, recorded):
         print(f"{path}: {problem}")
         failed += 1
-sys.exit(1 if failed or len(sys.argv) < 2 else 0)
+sys.exit(1 if failed or not args else 0)
