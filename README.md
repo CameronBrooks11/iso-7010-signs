@@ -2,7 +2,7 @@
 
 Printable ISO 7010 safety signs generated with OpenSCAD from SVG artwork: a
 plate in the sign's colour with the artwork raised on top. So far the fire
-protection (F) and warning (W) signs, 106 in all.
+protection (F), mandatory (M) and warning (W) signs, 178 in all.
 
 ![W012 electricity sign, rendered](docs/img/sign.png)
 
@@ -15,7 +15,7 @@ Customizer.
 
 | Parameter | Default | What                                           |
 | --------- | ------- | ---------------------------------------------- |
-| `code`    | `W001`  | The sign, a dropdown of all 106 by name        |
+| `code`    | `W001`  | The sign, a dropdown of all 178 by name        |
 | `width`   | 100 mm  | Width of the sign, 20 to 300                   |
 | `plate`   | 2 mm    | Thickness of the plate, 0.4 to 6               |
 | `raised`  | 0.6 mm  | Height of each raised colour, 0.2 to 3         |
@@ -40,15 +40,22 @@ the checks; `just images` renders the pictures here.
 
 ![The 19 fire protection signs](docs/img/gallery-F.png)
 
+### Mandatory (M): white on blue
+
+![The 72 mandatory signs](docs/img/gallery-M.png)
+
 ### Warning (W): black on yellow
 
 ![The 87 warning signs](docs/img/gallery-W.png)
 
 ## Artwork
 
-The SVGs are public domain or CC0 redrawings of the ISO 7010 signs from Wikimedia
-Commons, not files issued by ISO. `source/SOURCES.tsv` lists the licence and URL
-of each. Wikimedia asks automated downloads to identify themselves, so
+The SVGs are redrawings of the ISO 7010 signs from Wikimedia Commons, not files
+issued by ISO, and all are public domain or CC0 but one; `source/SOURCES.tsv`
+lists the licence and URL of each.
+M002: [ISO 7010 M002.svg](https://commons.wikimedia.org/wiki/File:ISO_7010_M002.svg) by Mestigoit et al., CC BY-SA 3.0.
+
+Wikimedia asks automated downloads to identify themselves, so
 `just fetch <email or URL>` sends a contact.
 
 ## Licence

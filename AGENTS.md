@@ -74,7 +74,8 @@ Run `just check && just test` before committing.
   for byte against `SHA256SUMS` (one has CRLF line endings), and are excluded
   from the whitespace hooks and line-ending normalization for that reason.
 - Artwork must be public domain or CC0, with its licence and URL recorded in
-  `SOURCES.tsv`. Never add files issued by ISO.
+  `SOURCES.tsv`; the one exception, M002 (CC BY-SA 3.0), is credited in the
+  README. Never add files issued by ISO.
 - Do not commit `layers/` or `out/`; the source reproduces them.
 - Do not commit secrets or credentials.
 - Do not add AI attribution to commits or PR descriptions — no co-author
