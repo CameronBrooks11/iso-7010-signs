@@ -4,9 +4,10 @@ Instructions for AI coding agents working in this repository.
 
 ## Project
 
-Printable ISO 7010 warning signs: `flatten.py` cuts the yellow out of each
-Wikimedia SVG with Inkscape, and `sign.scad` extrudes a yellow plate with the
-black artwork raised on top, exported as a two-part 3MF per sign.
+Printable ISO 7010 safety signs: `flatten.py` splits each Wikimedia SVG with
+Inkscape into the sign's outline and one area per raised colour, and
+`sign.scad` extrudes a plate in the sign's colour with each raised colour
+stacked on top, exported as one part per colour in a 3MF per sign.
 
 ## Stack
 
@@ -20,14 +21,14 @@ black artwork raised on top, exported as a two-part 3MF per sign.
 
 ```
 sign.scad                  # the sign, parameters at the top with Customizer comments
-flatten.py                 # source/<code>.svg → black/<code>.svg, black area only
+flatten.py                 # source/<code>.svg → layers/<code>-<k>.svg: outline, then each raised colour
 source/                    # downloaded artwork, SOURCES.tsv (licence, URL), SHA256SUMS
 tests/check_3mf.py         # reads built 3MFs: parts, size, shape, cut-out
 tests/check_customizer.py  # the sign dropdown matches source/, labels intact
 tests/volumes.tsv          # each sign's plate and artwork volume, checked to 0.5%
 docs/gallery.scad          # every sign in a grid, for the README
 docs/img/                  # README pictures, rendered by just images
-black/, out/               # generated, ignored
+layers/, out/              # generated, ignored
 ```
 
 ## Commands
@@ -45,9 +46,14 @@ Run `just check && just test` before committing.
 
 ## Conventions
 
-- `sign.scad` calls `yellow(code)` and `black(code)` as separate top-level
-  statements. Wrapping them in one module merges them into a single 3MF
-  object, which `just test` rejects.
+- `sign.scad` calls `base(code)` and `raised_part(code, k)` as separate
+  top-level statements. Wrapping them in one module merges them into a single
+  3MF object, which `just test` rejects.
+- `palette` and `schemes` in `sign.scad` are the one place colours are defined.
+  Each stays on one line of JSON-compatible literals: `flatten.py` and
+  `tests/check_3mf.py` read them from there.
+- Raised part k is the area of raised colour k or any colour above it, so a
+  higher colour sits on the one below, as drawn, and prints on one extruder.
 - Re-run `just images` after a change that alters how a sign looks.
 - Customizer labels drop parentheses and quotes, and a comma ends an entry:
   write "Drop – fall", not "Drop (fall)". `just check` compares each label
@@ -66,7 +72,7 @@ Run `just check && just test` before committing.
   from the whitespace hooks and line-ending normalization for that reason.
 - Artwork must be public domain or CC0, with its licence and URL recorded in
   `SOURCES.tsv`. Never add files issued by ISO.
-- Do not commit `black/` or `out/`; the source reproduces them.
+- Do not commit `layers/` or `out/`; the source reproduces them.
 - Do not commit secrets or credentials.
 - Do not add AI attribution to commits or PR descriptions — no co-author
   trailers, session links, or "generated with" footers.

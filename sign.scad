@@ -1,4 +1,4 @@
-// ISO 7010 warning sign: a yellow plate with the black artwork raised on top.
+// ISO 7010 safety sign: a plate in the sign's colour, the artwork raised on top.
 
 /* [Sign] */
 
@@ -8,22 +8,29 @@ code = "W001"; // [W001:General warning sign, W002:Explosive material, W003:Radi
 
 // Width of the sign (mm)
 width = 100; // [20:5:300]
-// Thickness of the yellow plate (mm)
+// Thickness of the plate (mm)
 plate = 2; // [0.4:0.2:6]
-// Height of the black artwork above the plate (mm)
+// Height of each raised colour (mm)
 raised = 0.6; // [0.2:0.2:3]
 
 /* [Hidden] */
 
 $fn = 24;
+// Colours as drawn in the Commons sources
+palette = [["black", "#000000"], ["white", "#FFFFFF"], ["yellow", "#F9A800"], ["red", "#9B2423"], ["green", "#237F52"], ["blue", "#005387"]];
+// Per category: code letter, plate colour, raised colours from the bottom up, and
+// height as a share of width where the sources disagree (0: as drawn)
+schemes = [["W", "yellow", ["black"], 0.875]];
 
-module artwork(code)
-    resize([width, width * 0.875]) // a few sources are drawn slightly too tall
-        import(str("black/", code, ".svg"), center=true);
+function scheme(code) = [for (s = schemes) if (s[0] == code[0]) s][0];
+function hex(name) = [for (p = palette) if (p[0] == name) p[1]][0];
 
-module yellow(code) color("#F9A800") linear_extrude(plate) hull() artwork(code);
-module black(code) color("#000000") translate([0, 0, plate]) linear_extrude(raised) artwork(code);
+// Layer 0 is the outline; layer k is the area of raised colour k or any above it.
+module layer(code, k) scale(width / 100) import(str("layers/", code, "-", k, ".svg"));
 
-// Two top-level parts, which --enable=lazy-union keeps as two objects in the 3MF
-yellow(code);
-black(code);
+module base(code) color(hex(scheme(code)[1])) linear_extrude(plate) hull() layer(code, 0);
+module raised_part(code, k) color(hex(scheme(code)[2][k - 1])) translate([0, 0, plate + (k - 1) * raised]) linear_extrude(raised) layer(code, k);
+
+// Top-level parts, which --enable=lazy-union keeps as separate objects in the 3MF
+base(code);
+for (k = [1:len(scheme(code)[2])]) raised_part(code, k);

@@ -16,15 +16,17 @@ Customizer.
 | --------- | ------- | ---------------------------------------------- |
 | `code`    | `W001`  | The sign, a dropdown of all 87 by name         |
 | `width`   | 100 mm  | Width of the sign, 20 to 300                   |
-| `plate`   | 2 mm    | Thickness of the yellow plate, 0.4 to 6        |
-| `raised`  | 0.6 mm  | Height of the black artwork above it, 0.2 to 3 |
+| `plate`   | 2 mm    | Thickness of the plate, 0.4 to 6               |
+| `raised`  | 0.6 mm  | Height of each raised colour, 0.2 to 3         |
 
-Each 3MF holds the plate and the artwork as two coloured parts. On a
-single-extruder printer, change filament at the height of the plate (2 mm by
-default).
+Each 3MF holds the plate and one part per raised colour, each part stacked
+`raised` higher than the one before. On a single-extruder printer, change
+filament at the top of the plate (2 mm by default) and at the top of each
+raised part but the last.
 
-`flatten.py` cuts the yellow out of each SVG first, because OpenSCAD's import
-ignores colour. To add a sign, put its SVG in `source/`, add it to the list on
+`flatten.py` splits each SVG into one outline per printed colour first, because
+OpenSCAD's import ignores colour. The `schemes` list in `sign.scad` gives each
+category's plate colour and its raised colours, bottom up. To add a sign, put its SVG in `source/`, add it to the list on
 `code` in `sign.scad`, check its build, and record its volumes with
 `python3 tests/check_3mf.py --record out/*.3mf`.
 

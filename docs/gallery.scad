@@ -8,6 +8,7 @@ columns = 10;
 
 for (i = [0:len(codes) - 1])
     translate([(i % columns) * 110, -floor(i / columns) * 100]) {
-        yellow(codes[i]);
-        black(codes[i]);
+        base(codes[i]);
+        for (k = [1:len(scheme(codes[i])[2])])
+            raised_part(codes[i], k);
     }

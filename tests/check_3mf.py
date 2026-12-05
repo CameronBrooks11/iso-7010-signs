@@ -1,18 +1,28 @@
 #!/usr/bin/env python3
-"""Check built signs: two parts, the stated size, a triangular plate, the
-yellow cut out, and the volumes recorded in volumes.tsv.
+"""Check built signs: a plate and one part per raised colour, the stated size
+and heights, the plate's shape, the colours cut out, and the volumes recorded
+in volumes.tsv.
 
 Usage: check_3mf.py out/W001.3mf ...           (built with sign.scad's defaults)
        check_3mf.py --record out/W001.3mf ...  rewrite volumes.tsv from these
 """
+import json
+import re
 import sys
 import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-WIDTH, HEIGHT, PLATE, RAISED = 100, 87.5, 2, 0.6
+WIDTH, PLATE, RAISED = 100, 2, 0.6
 NS = {"m": "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
-TOLERANCE = 1e-3
+# OpenSCAD draws an arc as segments, which fall up to about 0.015 mm short of
+# its extreme, so a sign with rounded corners is that much under size.
+TOLERANCE = 0.05
+SCAD = (Path(__file__).parent.parent / "sign.scad").read_text(encoding="utf-8")
+SCHEMES = {s[0]: s for s in json.loads(re.search(r"^schemes = (.*);$", SCAD, re.M)[1])}
+# The share of its bounding box a category's plate fills: a rounded triangle a
+# little over half. More means something outside the border widened the hull.
+FILL = {"W": (0.52, 0.55)}
 RECORDED = Path(__file__).with_name("volumes.tsv")
 # A build may differ from the record by this fraction of a part's volume, room
 # for other Inkscape and OpenSCAD versions. A lost or stray mark moves it more.
@@ -34,37 +44,40 @@ def meshes(path):
 
 def problems(path, recorded=None):
     """List what is wrong with one 3MF; with recorded=None, skip the record."""
+    code = Path(path).stem
+    _, _, raised, aspect = SCHEMES[code[0]]
     parts = list(meshes(path))
-    if len(parts) != 2:
-        return [f"{len(parts)} objects, expected the plate and the artwork"]
-    (plate_box, plate_volume), (art_box, art_volume) = parts
+    if len(parts) != 1 + len(raised):
+        return [f"{len(parts)} objects, expected the plate and {len(raised)} raised"]
+    names = ["plate"] + raised
+    (plate_box, plate_volume), (art_box, art_volume) = parts[0], parts[1]
     found = []
-    for name, box, size, z in (
-        ("plate", plate_box, (WIDTH, HEIGHT), (0, PLATE)),
-        ("artwork", art_box, (WIDTH, HEIGHT), (PLATE, PLATE + RAISED)),
-    ):
-        (x0, x1), (y0, y1), (z0, z1) = box
-        if abs(x1 - x0 - size[0]) > TOLERANCE or abs(y1 - y0 - size[1]) > TOLERANCE:
-            found.append(f"{name} is {x1 - x0:.3f} x {y1 - y0:.3f} mm, expected {size[0]} x {size[1]}")
+    (x0, x1), (y0, y1), _ = plate_box
+    height = y1 - y0
+    for k, (name, ((x0, x1), (y0, y1), (z0, z1))) in enumerate(zip(names, (box for box, _ in parts))):
+        if abs(x1 - x0 - WIDTH) > TOLERANCE or (aspect and abs(y1 - y0 - WIDTH * aspect) > TOLERANCE):
+            found.append(f"{name} is {x1 - x0:.3f} x {y1 - y0:.3f} mm, expected {WIDTH} wide" + (f" and {WIDTH * aspect} high" if aspect else ""))
+        z = (0, PLATE) if k == 0 else (PLATE + (k - 1) * RAISED, PLATE + k * RAISED)
         if abs(z0 - z[0]) > TOLERANCE or abs(z1 - z[1]) > TOLERANCE:
             found.append(f"{name} spans z {z0:.3f} to {z1:.3f}, expected {z[0]} to {z[1]}")
-    # A rounded triangle fills a little over half its bounding box: more means
-    # something outside the border widened the plate's hull.
-    fill = (plate_volume / PLATE) / (WIDTH * HEIGHT)
-    if not 0.52 < fill < 0.55:
-        found.append(f"plate fills {fill:.1%} of its bounding box, not a triangle's share")
-    # The artwork's footprint against the plate's: near 1 means the yellow was not cut out.
+    if code[0] not in FILL:
+        found.append(f"no expected plate shape for category {code[0]} in FILL")
+    else:
+        fill = (plate_volume / PLATE) / (WIDTH * height)
+        low, high = FILL[code[0]]
+        if not low < fill < high:
+            found.append(f"plate fills {fill:.1%} of its bounding box, expected {low:.0%} to {high:.0%}")
+    # The raised footprint against the plate's: near 1 means the plate's colour was not cut out.
     coverage = (art_volume / RAISED) / (plate_volume / PLATE)
     if not 0.05 < coverage < 0.9:
-        found.append(f"artwork covers {coverage:.0%} of the plate")
+        found.append(f"raised colours cover {coverage:.0%} of the plate")
     # Against the record, which catches artwork clipped or added by flattening.
-    code = Path(path).stem
     if recorded is None:
         pass
     elif code not in recorded:
         found.append(f"no volumes recorded in {RECORDED.name}; check the sign, then --record")
     else:
-        for name, volume, expected in zip(("plate", "artwork"), (plate_volume, art_volume), recorded[code]):
+        for name, (_, volume), expected in zip(names, parts, recorded[code]):
             if abs(volume - expected) > VOLUME_TOLERANCE * expected:
                 found.append(f"{name} is {volume:.3f} mm3, recorded {expected:.3f}")
     return found
@@ -74,8 +87,8 @@ def read_record():
     recorded = {}
     for number, line in enumerate(RECORDED.read_text().splitlines(), 1):
         code, *volumes = line.split("\t")
-        if len(volumes) != 2 or code in recorded:
-            sys.exit(f"{RECORDED.name}:{number}: expected one row per sign: code, plate, artwork")
+        if code[:1] not in SCHEMES or len(volumes) != 1 + len(SCHEMES[code[0]][2]) or code in recorded:
+            sys.exit(f"{RECORDED.name}:{number}: expected one row per sign: code, plate, each raised colour")
         recorded[code] = [float(v) for v in volumes]
     return recorded
 
@@ -93,7 +106,7 @@ if args[:1] == ["--record"]:
         if found:
             sys.exit(f"{RECORDED.name} not changed")
         recorded[Path(path).stem] = [volume for _, volume in meshes(path)]
-    rows = (f"{code}\t{plate:.3f}\t{art:.3f}\n" for code, (plate, art) in sorted(recorded.items()))
+    rows = ("\t".join([code] + [f"{v:.3f}" for v in volumes]) + "\n" for code, volumes in sorted(recorded.items()))
     RECORDED.write_text("".join(rows))
     sys.exit(0)
 
