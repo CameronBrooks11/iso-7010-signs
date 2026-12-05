@@ -155,7 +155,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # the outline and then reported layer1 "not found in document".
     targets = [out / f"{code}-{k}.svg" for k in range(len(raised) + 1)]
     for target, name in zip(targets, ["outline"] + [f"layer{k}" for k in range(1, len(raised) + 1)]):
-        inkscape(built, f"export-filename:{target};export-id:{name};export-id-only;export-plain-svg;export-do", [target])
+        inkscape(built, f"export-filename:{target};export-id:{name};export-id-only;export-area-page;export-plain-svg;export-do", [target])
 
     # Size each page in mm, so the outline spans WIDTH and the layers line up.
     ET.register_namespace("", SVG[1:-1])
