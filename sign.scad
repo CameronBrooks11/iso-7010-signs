@@ -15,21 +15,71 @@ raised = 0.6; // [0.2:0.2:3]
 
 /* [Hidden] */
 
-$fn = 24;
+$fn = 96;
 // Colours as drawn in the Commons sources
 palette = [["black", "#000000"], ["white", "#FFFFFF"], ["yellow", "#F9A800"], ["red", "#9B2423"], ["green", "#237F52"], ["blue", "#005387"]];
 // Per category: code letter, plate colour, raised colours from the bottom up, and
 // height as a share of width where the sources disagree (0: as drawn)
 schemes = [["E", "green", ["white"], 0], ["F", "red", ["white"], 0], ["M", "blue", ["white"], 0], ["P", "white", ["black", "red"], 0], ["W", "yellow", ["black"], 0.875]];
 
+include <layers/index.scad>
+
 function scheme(code) = [for (s = schemes) if (s[0] == code[0]) s][0];
 function hex(name) = [for (p = palette) if (p[0] == name) p[1]][0];
+function sign(code) = [for (s = signs) if (s[0] == code) s][0];
+function member(x, list) = len([for (y = list) if (y == x) 0]) > 0;
 
-// Layer 0 is the outline; layer k is the area of raised colour k or any above it.
-module layer(code, k) scale(width / 100) import(str("layers/", code, "-", k, ".svg"));
+module svg(code, id) import(str("layers/", code, ".svg"), id=id);
 
-module base(code) color(hex(scheme(code)[1])) linear_extrude(plate) hull() layer(code, 0);
-module raised_part(code, k) color(hex(scheme(code)[2][k - 1])) translate([0, 0, plate + (k - 1) * raised]) linear_extrude(raised) layer(code, k);
+// One painted area from flatten.py, cut to each clip it sits under: its parts,
+// each less the holes flatten.py found inside it. OpenSCAD fills even-odd, so a
+// nonzero fill comes split into the contours it fills.
+module area(code, a) clipped(code, a[2], len(a[2])) union()for (p = a[1])
+            difference() {
+                svg(code, p[0]);
+                for (hole = p[1]) svg(code, hole);
+            }
+module clipped(code, clips, n) {
+    if (n == 0)
+        children();
+    else
+        intersection() {
+            clipped(code, clips, n - 1) children();
+            svg(code, clips[n - 1]);
+        }
+}
+
+// The first n areas painted in order: a colour in the list adds, any other cuts.
+module painted(code, areas, colours, n) {
+    if (n > 0) {
+        if (member(areas[n - 1][0], colours))
+            union() {
+                painted(code, areas, colours, n - 1);
+                area(code, areas[n - 1]);
+            }
+        else
+            difference() {
+                painted(code, areas, colours, n - 1);
+                area(code, areas[n - 1]);
+            }
+    }
+}
+
+// Everything the sign paints, whose hull is the plate.
+module outline(code) union()for (a = sign(code)[2]) area(code, a);
+
+// Raised layer k: the area of raised colour k or any colour above it.
+module layer(code, k) let (colours = scheme(code)[2], areas = sign(code)[2])
+    painted(code, areas, [for (i = [k - 1:len(colours) - 1]) colours[i]], len(areas));
+
+// From the source's units to the sign: the painted box moved to the origin and
+// scaled to width, and to the category's height share where it has one.
+module placed(code) let (box = sign(code)[1], aspect = scheme(code)[3])
+    scale([width / box[2], (aspect ? width * aspect : width * box[3] / box[2]) / box[3]])
+        translate([-box[0], -box[1]]) children();
+
+ module base(code) color(hex(scheme(code)[1])) linear_extrude(plate) placed(code) hull() outline(code);
+module raised_part(code, k) color(hex(scheme(code)[2][k - 1])) translate([0, 0, plate + (k - 1) * raised]) linear_extrude(raised) placed(code) layer(code, k);
 
 // Top-level parts, which --enable=lazy-union keeps as separate objects in the 3MF
 base(code);

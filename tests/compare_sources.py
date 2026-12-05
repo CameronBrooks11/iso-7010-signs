@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PALETTE = dict(json.loads(re.search(r"^palette = (.*);$", SCAD, re.M)[1]))
 PAGE = "#FF00FF"  # not a sign colour, so the page drops out
 # Pixels on an edge blend two colours, and some map to a third; at this width
-# the widest gap across the 332 signs is 0.009 of the plate, P034's black.
+# the widest gap across the 332 signs is 0.006 of the plate, W041's black.
 WIDTH = 1200
 TOLERANCE = 0.02
 

@@ -4,14 +4,9 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @just --list
 
-# Split each source SVG into layers/, one file per printed colour, skipping those already done
+# Prepare each source SVG for OpenSCAD in layers/, skipping those already done
 flatten:
-    for svg in source/*.svg; do \
-        target="layers/$(basename "$svg" .svg)-0.svg"; \
-        [ "$target" -nt "$svg" ] && [ "$target" -nt flatten.py ] && [ "$target" -nt sign.scad ] && continue; \
-        echo "$svg"; \
-        python3 flatten.py "$svg" layers; \
-    done
+    python3 flatten.py source/*.svg
 
 # Build every sign into out/, passing any options to OpenSCAD: just build -D width=50
 build *options: flatten
