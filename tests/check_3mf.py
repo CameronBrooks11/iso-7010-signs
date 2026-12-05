@@ -23,7 +23,7 @@ SCHEMES = {s[0]: s for s in json.loads(re.search(r"^schemes = (.*);$", SCAD, re.
 # The share of its bounding box a category's plate fills: a rounded triangle a
 # little over half, a circle pi/4, a square all of it. More means something
 # outside the border widened the hull.
-FILL = {"E": (0.99, 1.01), "F": (0.99, 1.01), "M": (0.77, 0.80), "W": (0.52, 0.55)}
+FILL = {"E": (0.99, 1.01), "F": (0.99, 1.01), "M": (0.77, 0.80), "P": (0.77, 0.80), "W": (0.52, 0.55)}
 RECORDED = Path(__file__).with_name("volumes.tsv")
 # A build may differ from the record by this fraction of a part's volume, room
 # for other Inkscape and OpenSCAD versions. A lost or stray mark moves it more.
