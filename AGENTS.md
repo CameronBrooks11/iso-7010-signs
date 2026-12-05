@@ -33,6 +33,7 @@ tests/compare_sources.py   # each sign's colours against an Inkscape render of i
 tests/volumes.tsv          # each sign's plate and raised part volumes, checked to 0.5%
 docs/gallery.scad          # signs in a grid; just images renders one per category
 docs/img/                  # README pictures, rendered by just images
+docs-site.yml              # the docs site: README as home page, sign.scad on a Model page
 layers/, out/              # generated, ignored
 ```
 

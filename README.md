@@ -7,6 +7,9 @@ prohibition (P) and warning (W).
 
 ![W012 electricity sign, rendered](docs/img/sign.png)
 
+[Pick a sign and preview it in the browser](https://cameronbrooks11.github.io/iso-7010-signs/),
+or build them locally:
+
     just fetch                  # download the artwork, once
     just build                  # every sign, into out/*.3mf
     just build -D width=50      # any parameter in sign.scad

@@ -1,0 +1,80 @@
+# Docs-site workflow: builds the site with the just-the-docs-template-openscad
+# engine and deploys it to Pages from main. sign.scad includes the generated
+# layers/, so the job runs `just flatten` before the engine renders it.
+
+name: Docs site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer pull-request run replaces an older one; a run on main is never
+# cancelled, so a second push cannot stop a Pages deploy partway.
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      OPENSCAD_SNAPSHOT: "2026.10.15"
+      OPENSCAD_SHA256: "9d26e390d3a5c94f2e304d94d7b2eff77fb11fcd25829f2814de147ba92ac363"
+    steps:
+      - uses: actions/checkout@v7
+
+      # The same AppImage and cache as the Test workflow; flatten.py measures each
+      # sign with OpenSCAD.
+      - name: Cache the AppImage
+        uses: actions/cache@v6
+        with:
+          path: ~/appimages
+          key: appimages-${{ env.OPENSCAD_SHA256 }}
+
+      - name: Install OpenSCAD
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libegl1 libgl1 libopengl0 libfontconfig1 libharfbuzz0b
+          file="OpenSCAD-$OPENSCAD_SNAPSHOT-x86_64.AppImage"
+          mkdir -p ~/appimages
+          [ -f ~/appimages/"$file" ] || curl -fsSL -o ~/appimages/"$file" "https://files.openscad.org/snapshots/$file"
+          echo "$OPENSCAD_SHA256  $HOME/appimages/$file" | sha256sum -c -
+          cp ~/appimages/"$file" "$RUNNER_TEMP/$file"
+          chmod +x "$RUNNER_TEMP/$file"
+          (cd "$RUNNER_TEMP" && "./$file" --appimage-extract > /dev/null)
+          printf '#!/bin/sh\nexec "%s/squashfs-root/AppRun" "$@"\n' "$RUNNER_TEMP" | sudo tee /usr/local/bin/openscad > /dev/null
+          sudo chmod +x /usr/local/bin/openscad
+          openscad --version
+
+      - name: Install just
+        uses: extractions/setup-just@v4
+
+      - name: Prepare the sources for OpenSCAD
+        run: just flatten
+
+      - id: site
+        uses: CameronBrooks11/just-the-docs-template-openscad@v2
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ steps.site.outputs.site-dir }}
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
