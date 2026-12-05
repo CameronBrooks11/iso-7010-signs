@@ -21,8 +21,9 @@ TOLERANCE = 0.05
 SCAD = (Path(__file__).parent.parent / "sign.scad").read_text(encoding="utf-8")
 SCHEMES = {s[0]: s for s in json.loads(re.search(r"^schemes = (.*);$", SCAD, re.M)[1])}
 # The share of its bounding box a category's plate fills: a rounded triangle a
-# little over half. More means something outside the border widened the hull.
-FILL = {"W": (0.52, 0.55)}
+# little over half, a square all of it. More means something outside the border
+# widened the hull.
+FILL = {"F": (0.99, 1.01), "W": (0.52, 0.55)}
 RECORDED = Path(__file__).with_name("volumes.tsv")
 # A build may differ from the record by this fraction of a part's volume, room
 # for other Inkscape and OpenSCAD versions. A lost or stray mark moves it more.

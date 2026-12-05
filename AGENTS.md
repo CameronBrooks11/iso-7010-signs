@@ -26,7 +26,7 @@ source/                    # downloaded artwork, SOURCES.tsv (licence, URL), SHA
 tests/check_3mf.py         # reads built 3MFs: parts, size, shape, cut-out
 tests/check_customizer.py  # the sign dropdown matches source/, labels intact
 tests/volumes.tsv          # each sign's plate and artwork volume, checked to 0.5%
-docs/gallery.scad          # every sign in a grid, for the README
+docs/gallery.scad          # signs in a grid; just images renders one per category
 docs/img/                  # README pictures, rendered by just images
 layers/, out/              # generated, ignored
 ```
@@ -54,6 +54,9 @@ Run `just check && just test` before committing.
   `tests/check_3mf.py` read them from there.
 - Raised part k is the area of raised colour k or any colour above it, so a
   higher colour sits on the one below, as drawn, and prints on one extruder.
+- A new category needs a row in `schemes`, a band in `FILL` in
+  `tests/check_3mf.py` measured from its plates, and a gallery heading in the
+  README.
 - Re-run `just images` after a change that alters how a sign looks.
 - Customizer labels drop parentheses and quotes, and a comma ends an entry:
   write "Drop – fall", not "Drop (fall)". `just check` compares each label

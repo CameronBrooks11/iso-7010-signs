@@ -1,7 +1,8 @@
-# ISO 7010 warning signs
+# ISO 7010 safety signs
 
-Printable warning signs generated with OpenSCAD from SVG artwork: a yellow plate
-with the black artwork raised on top.
+Printable ISO 7010 safety signs generated with OpenSCAD from SVG artwork: a
+plate in the sign's colour with the artwork raised on top. So far the fire
+protection (F) and warning (W) signs, 106 in all.
 
 ![W012 electricity sign, rendered](docs/img/sign.png)
 
@@ -14,7 +15,7 @@ Customizer.
 
 | Parameter | Default | What                                           |
 | --------- | ------- | ---------------------------------------------- |
-| `code`    | `W001`  | The sign, a dropdown of all 87 by name         |
+| `code`    | `W001`  | The sign, a dropdown of all 106 by name        |
 | `width`   | 100 mm  | Width of the sign, 20 to 300                   |
 | `plate`   | 2 mm    | Thickness of the plate, 0.4 to 6               |
 | `raised`  | 0.6 mm  | Height of each raised colour, 0.2 to 3         |
@@ -35,7 +36,13 @@ the checks; `just images` renders the pictures here.
 
 ## The signs
 
-![All 87 signs](docs/img/gallery.png)
+### Fire protection (F): white on red
+
+![The 19 fire protection signs](docs/img/gallery-F.png)
+
+### Warning (W): black on yellow
+
+![The 87 warning signs](docs/img/gallery-W.png)
 
 ## Artwork
 
