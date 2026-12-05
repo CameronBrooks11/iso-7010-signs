@@ -27,20 +27,21 @@ filament at the top of the plate (2 mm by default) and at the top of each
 raised part but the last: a P sign prints white, then black from 2 mm, then red
 from 2.6 mm, the red sitting on a band of black.
 
-`flatten.py` splits each SVG into one outline per printed colour first, because
-OpenSCAD's import ignores colour. The `schemes` list in `sign.scad` gives each
-category's plate colour and its raised colours, bottom up.
+OpenSCAD's SVG import ignores colour, so `flatten.py` first rewrites each SVG
+with every painted area as its own element and lists their colours in
+`layers/index.scad`; `sign.scad` imports the areas by id and combines them in
+paint order. The `schemes` list in `sign.scad` gives each category's plate
+colour and its raised colours, bottom up.
 
 To add a sign, add its row to `source/SOURCES.tsv` and run `just fetch`, add a
 `<code>:Name` entry to the list on `code` in `sign.scad`, check its build, and
 record its volumes with `python3 tests/check_3mf.py --record out/*.3mf`.
 
-Needs OpenSCAD, Inkscape 1.4, Python 3 and just. Inkscape's version decides the
-flattened shapes, and the recorded volumes come from 1.4.2: with 1.2.2, 14 M
-signs fail `just test`. `just check` and `just test` are the checks; `just
-images` renders the pictures here. `just compare`, which also needs ImageMagick,
-checks each sign's colours against a render of its source; run it after adding
-signs or changing `flatten.py`.
+Needs OpenSCAD, Python 3 (the standard library only) and just. `just check` and
+`just test` are the checks; `just images` renders the pictures here. `just
+compare` checks each sign's colours against a render of its source by Inkscape,
+mapped by ImageMagick, so it needs both; run it after adding signs or changing
+`flatten.py`.
 
 ## The signs
 

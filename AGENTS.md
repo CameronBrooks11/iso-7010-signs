@@ -4,8 +4,8 @@ Instructions for AI coding agents working in this repository.
 
 ## Project
 
-Printable ISO 7010 safety signs: `flatten.py` splits each Wikimedia SVG with
-Inkscape into the sign's outline and one area per raised colour, and
+Printable ISO 7010 safety signs: `flatten.py` rewrites each Wikimedia SVG with
+every painted area as its own element and indexes their colours, and
 `sign.scad` extrudes a plate in the sign's colour with each raised colour
 stacked on top, exported as one part per colour in a 3MF per sign.
 
@@ -13,9 +13,8 @@ stacked on top, exported as one part per colour in a 3MF per sign.
 
 - **OpenSCAD**: `sign.scad`, built with `--enable=lazy-union` so each top-level
   part is its own 3MF object
-- **Inkscape** 1.4 and **Python 3** (stdlib only): `flatten.py`. The recorded
-  volumes come from Inkscape 1.4.2, which CI pins by checksum; another version
-  can flatten differently (1.2.2 fails 14 M signs)
+- **Python 3** (stdlib only): `flatten.py`, and the tests
+- **Inkscape** and **ImageMagick**: `just compare` only, to render the sources
 - **topiary** 0.8.0: `.scad` formatting, 4-space indent in `.topiary/`
 - **just**, **pre-commit** (gitleaks and whitespace hooks)
 
@@ -23,7 +22,7 @@ stacked on top, exported as one part per colour in a 3MF per sign.
 
 ```
 sign.scad                  # the sign, parameters at the top with Customizer comments
-flatten.py                 # source/<code>.svg → layers/<code>-<k>.svg: outline, then each raised colour
+flatten.py                 # source/<code>.svg → layers/<code>.svg, one element per painted area, and layers/index.scad
 source/                    # downloaded artwork, SOURCES.tsv (licence, URL), SHA256SUMS
 tests/check_3mf.py         # reads built 3MFs: parts, size, shape, cut-out
 tests/check_customizer.py  # the sign dropdown matches source/, labels intact
@@ -73,6 +72,12 @@ Run `just check && just test` before committing.
   start, as E009 was.
 - A change to `flatten.py` that moves a recorded volume fails `just test`.
   Re-record only after looking at what moved, and say why in the commit.
+- OpenSCAD's SVG import, as probed on 2026.10, ignores colour, `fill="none"`,
+  `display:none`, clip paths and `fill-rule` (it fills even-odd), drops the
+  stroke of a filled shape, and fills a closed shape that is only stroked.
+  `flatten.py` works around each, and its docstring says how. It does not work
+  around miter limits: OpenSCAD cuts a sharp miter shorter than SVG does, which
+  leaves M032 and E059 about 0.005 to 0.008 of the plate off their sources.
 
 ## Constraints
 

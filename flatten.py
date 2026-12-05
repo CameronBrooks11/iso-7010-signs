@@ -1,15 +1,23 @@
 #!/usr/bin/env python3
-"""Split a coloured sign SVG into one path per printed layer.
+"""Prepare each sign's SVG for OpenSCAD, which does the geometry.
 
-OpenSCAD's SVG import ignores colour, so each colour is cut out first. Writes
-layers/<code>-0.svg, the sign's outline, then layers/<code>-<k>.svg for each
-raised colour k of the sign's scheme in sign.scad: the area showing that colour
-or any colour above it. Every file shares the outline's box as its page, 100 mm
-wide, so the layers line up when imported.
-Usage: flatten.py source/W001.svg layers
+OpenSCAD's SVG import ignores colour, so every painted area becomes its own
+element, which sign.scad imports by id and combines in paint order: a shape's
+fill and its stroke separately, each with the palette colour nearest its
+paint. Writes layers/<code>.svg and layers/index.scad, which lists each sign's
+areas in paint order and the box they fill, as OpenSCAD measures it.
+
+This also does what OpenSCAD's import does not, as probed on 2026.10: it fills
+a closed shape that is only stroked and drops the stroke of a filled one, so a
+stroke is written as an open path; it imports shapes with fill="none" or
+display:none, so those are dropped; it ignores clip-path, so each clip is
+copied out of <defs> for sign.scad to intersect with; and it fills every path
+even-odd, so a nonzero path is split into its subpaths by winding.
+Usage: flatten.py source/W001.svg ...
 """
 import copy
 import json
+import math
 import re
 import subprocess
 import sys
@@ -18,154 +26,476 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 SVG = "{http://www.w3.org/2000/svg}"
-SHAPES = {SVG + t for t in ("path", "rect", "circle", "ellipse", "polygon", "polyline")}
-WIDTH = 100  # mm; sign.scad scales from this
+XLINK = "{http://www.w3.org/1999/xlink}href"
+ROOT = Path(__file__).resolve().parent
+OUT = ROOT / "layers"
+SHAPES = {"path", "rect", "circle", "ellipse", "polygon", "polyline", "line"}
+CONTAINERS = {"svg", "g", "a"}
+INHERITED = {"fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit",
+             "fill-rule", "fill-opacity", "stroke-opacity", "visibility"}
+OWN = {"display", "opacity", "clip-path"}
+NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 
 
 def scad_literal(name):
     """Read a JSON-compatible list assigned on one line of sign.scad."""
-    text = (Path(__file__).parent / "sign.scad").read_text(encoding="utf-8")
+    text = (ROOT / "sign.scad").read_text(encoding="utf-8")
     return json.loads(re.search(rf"^{name} = (.*);$", text, re.M)[1])
 
 
-def inkscape(source, actions, targets):
-    """Run the actions; Inkscape exits 0 even when an action fails."""
-    for target in targets:
-        Path(target).unlink(missing_ok=True)
-    result = subprocess.run(["inkscape", source, f"--actions={actions}"], check=True, capture_output=True, text=True)
-    for target in targets:
-        if not Path(target).exists():
-            sys.exit(f"inkscape wrote nothing for {target}:\n{result.stderr}")
+def tag(element):
+    return element.tag.split("}")[-1]
 
 
-def inkscape_query(source):
-    """Return Inkscape's 'id,x,y,width,height' line for each object."""
-    result = subprocess.run(["inkscape", "--query-all", source], check=True, capture_output=True, text=True)
-    return result.stdout.splitlines()
+# Colours
 
-
-def shapes(element, fill="#000000"):
-    """Yield (shape, fill) in paint order, with fill inherited from the parents."""
-    style = re.search(r"(?:^|;)\s*fill\s*:\s*([^;]+)", element.get("style", ""))
-    fill = (style[1] if style else element.get("fill", fill)).strip().lower()
-    if element.tag in SHAPES:
-        yield element, fill
-    elif element.tag in (SVG + "svg", SVG + "g"):
-        for child in element:
-            yield from shapes(child, fill)
-
-
-def channels(fill):
-    if re.fullmatch(r"#([0-9a-f]{3}){1,2}", fill):
-        size = len(fill) // 3
-        return [int(fill[i:i + size] * (3 - size), 16) for i in range(1, len(fill), size)]
-    if fill.startswith("rgb("):
-        return [float(c[:-1]) * 2.55 if c.endswith("%") else float(c) for c in re.split(r"[,\s]+", fill[4:-1].strip())]
+def channels(paint):
+    if re.fullmatch(r"#([0-9a-f]{3}){1,2}", paint):
+        size = len(paint) // 3
+        return [int(paint[i:i + size] * (3 - size), 16) for i in range(1, len(paint), size)]
+    if paint.startswith("rgb("):
+        return [float(c[:-1]) * 2.55 if c.endswith("%") else float(c) for c in re.split(r"[,\s]+", paint[4:-1].strip())]
     named = {"black": "#000000", "white": "#ffffff"}
-    if fill in named:
-        return channels(named[fill])
-    sys.exit(f"unsupported fill: {fill}")
+    if paint in named:
+        return channels(named[paint])
+    sys.exit(f"unsupported paint: {paint}")
 
 
-def colour(fill, palette):
-    """The palette colour nearest to a fill."""
-    rgb = channels(fill)
+def nearest(paint, palette):
+    rgb = channels(paint)
     return min(palette, key=lambda name: sum((a - b) ** 2 for a, b in zip(rgb, palette[name])))
 
 
-source, out = Path(sys.argv[1]), Path(sys.argv[2])
-code = source.stem
-palette = {name: channels(hex.lower()) for name, hex in scad_literal("palette")}
-category, _, raised, aspect = next(s for s in scad_literal("schemes") if s[0] == code[0])
-out.mkdir(exist_ok=True)
-with tempfile.TemporaryDirectory() as tmp:
-    filled = Path(tmp) / "filled.svg"
-    prepared = Path(tmp) / "prepared.svg"
-    inkscape(source, f"select-all:no-groups;object-stroke-to-path;export-filename:{filled};export-plain-svg;export-do", [filled])
+# Styles
 
-    tree = ET.parse(filled)
-    painted = [(s, colour(f, palette)) for s, f in shapes(tree.getroot()) if f != "none"]
-    for i, (shape, _) in enumerate(painted):
-        shape.set("id", f"painted{i}")
-    tree.write(filled)
-    boxes = {}
-    for line in inkscape_query(filled):
-        name, *box = line.split(",")
-        if len(box) == 4:  # an empty object has no box
-            x, y, w, h = map(float, box)
-            boxes[name] = (x, y, x + w, y + h)
+def declarations_of(text):
+    return {k.strip(): v.strip() for k, _, v in (d.partition(":") for d in text.split(";")) if v.strip()}
 
-    # The sign's outline: the first raised shape, which is the border, any raised
-    # shape covering it (the border's stroke), and every other colour, whose face
-    # fills the hole in a border drawn as a ring.
-    first = next(i for i, (_, c) in enumerate(painted) if c in raised)
-    x0, y0, x1, y1 = boxes[f"painted{first}"]
 
-    def covers_border(i):
-        if f"painted{i}" not in boxes:
-            return False
-        a0, b0, a1, b1 = boxes[f"painted{i}"]
-        return a0 <= x0 + 1e-3 and b0 <= y0 + 1e-3 and a1 >= x1 - 1e-3 and b1 >= y1 - 1e-3
+def css_rules(tree):
+    """Rules from <style>, as (selector, declarations): .class, #id or tag only."""
+    rules = []
+    for style in tree.iter(SVG + "style"):
+        for selectors, body in re.findall(r"([^{}]+)\{([^}]*)\}", style.text or ""):
+            declarations = declarations_of(body)
+            rules += [(s.strip(), declarations) for s in selectors.split(",")]
+    return rules
 
-    # Each result is built from its own copies, placed beside the originals,
-    # because a path operation consumes its inputs.
-    parents = {child: parent for parent in tree.iter() for child in parent}
 
-    def copies(prefix, chosen):
-        for i, shape in enumerate(chosen):
-            duplicate = copy.deepcopy(shape)
-            duplicate.set("id", f"{prefix}{i}")
-            # Strokes are paths by now; one left on a shape would widen the page.
-            duplicate.attrib.pop("stroke", None)
-            duplicate.set("style", duplicate.get("style", "") + ";stroke:none")
-            parent = parents[shape]
-            parent.insert(list(parent).index(shape) + 1, duplicate)
-        return [f"{prefix}{i}" for i in range(len(chosen))]
+def own_style(element, rules):
+    """Presentation attributes, then CSS rules, then the style attribute."""
+    style = {k: v for k, v in element.attrib.items() if k in INHERITED | OWN}
+    classes = (element.get("class") or "").split()
+    for selector, declarations in rules:
+        if (selector[:1] == "." and selector[1:] in classes) or selector == f"#{element.get('id')}" or selector == tag(element):
+            style.update(declarations)
+    style.update(declarations_of(element.get("style", "")))
+    return style
 
-    in_outline = [s for i, (s, c) in enumerate(painted) if c not in raised or (i >= first and covers_border(i))]
-    # One outline to export, and one to clip each layer with.
-    outlines = [copies(f"outline{j}_", in_outline) for j in range(len(raised) + 1)]
-    layers = []
-    for k in range(1, len(raised) + 1):
-        above = raised[k - 1:]
-        order = list(painted)
-        while order[0][1] not in above:  # nothing beneath it to cut
-            order.pop(0)
-        layers.append(list(zip(copies(f"layer{k}_", [s for s, _ in order]), (c for _, c in order))))
-    tree.write(prepared)
 
-    # select-by-id adds to the selection, and a path operation's result takes
-    # the id of one of its inputs, so each result is cleared and renamed.
-    actions = []
-    for j, ids in enumerate(outlines):
-        name = "outline" if j == 0 else f"clip{j}"
-        actions += [f"select-by-id:{','.join(ids)}", "object-to-path", "path-union", f"object-set-attribute:id,{name}", "select-clear"]
-    for k, shapes_k in enumerate(layers, 1):
-        # Paint in order: the layer's colours add to it, any other colour cuts it.
-        actions += [f"select-by-id:{shapes_k[0][0]}", "object-to-path"]
-        for name, c in shapes_k[1:]:
-            actions += [f"select-by-id:{name}", "path-union" if c in raised[k - 1:] else "path-difference"]
-        # Then drop anything drawn outside the outline, such as a stray mark (#1).
-        actions += [f"object-set-attribute:id,artwork{k}", "select-clear"]
-        actions += [f"select-by-id:artwork{k},clip{k}", "path-intersection", f"object-set-attribute:id,layer{k}", "select-clear"]
-    actions += ["select-by-id:outline", "fit-canvas-to-selection", "select-clear"]
-    built = Path(tmp) / "built.svg"
-    inkscape(prepared, ";".join(actions + [f"export-filename:{built}", "export-plain-svg", "export-do"]), [built])
-    # One run per export: with all of them in one run, Inkscape 1.2.2 exported
-    # the outline and then reported layer1 "not found in document".
-    targets = [out / f"{code}-{k}.svg" for k in range(len(raised) + 1)]
-    for target, name in zip(targets, ["outline"] + [f"layer{k}" for k in range(1, len(raised) + 1)]):
-        inkscape(built, f"export-filename:{target};export-id:{name};export-id-only;export-area-page;export-plain-svg;export-do", [target])
+# Path data
 
-    # Size each page in mm, so the outline spans WIDTH and the layers line up.
+def parse_path(d):
+    """Absolute segments: ("M", x, y), ("L", x, y), ("C", ...6), ("Q", ...4),
+    ("A", rx, ry, rotation, large, sweep, x, y) and ("Z",)."""
+    tokens = re.findall(rf"[MmZzLlHhVvCcSsQqTtAa]|{NUMBER}", d)
+    segments, i, command = [], 0, None
+    x = y = start_x = start_y = 0.0
+    last_control = None
+
+    def number():
+        nonlocal i
+        i += 1
+        return float(tokens[i - 1])
+
+    def flag():
+        # Arc flags may run into the next number ("01.5"), so take one digit.
+        nonlocal i
+        token = tokens[i]
+        if len(token) > 1:
+            tokens[i] = token[1:]
+            return int(token[0])
+        i += 1
+        return int(token)
+
+    while i < len(tokens):
+        if re.fullmatch(r"[A-Za-z]", tokens[i]):
+            command = tokens[i]
+            i += 1
+            if command in "Zz":
+                segments.append(("Z",))
+                x, y = start_x, start_y
+                last_control = None
+                continue
+        relative = command.islower()
+        dx, dy = (x, y) if relative else (0.0, 0.0)
+        c = command.upper()
+        if c == "M":
+            x, y = number() + dx, number() + dy
+            start_x, start_y = x, y
+            segments.append(("M", x, y))
+            command = "l" if relative else "L"
+            last_control = None
+        elif c in "LHV":
+            if c == "L":
+                x, y = number() + dx, number() + dy
+            elif c == "H":
+                x = number() + dx
+            else:
+                y = number() + dy
+            segments.append(("L", x, y))
+            last_control = None
+        elif c in "CS":
+            if c == "C":
+                x1, y1 = number() + dx, number() + dy
+            elif last_control and last_control[2] == "C":
+                x1, y1 = 2 * x - last_control[0], 2 * y - last_control[1]
+            else:
+                x1, y1 = x, y
+            x2, y2 = number() + dx, number() + dy
+            x, y = number() + dx, number() + dy
+            segments.append(("C", x1, y1, x2, y2, x, y))
+            last_control = (x2, y2, "C")
+        elif c in "QT":
+            if c == "Q":
+                x1, y1 = number() + dx, number() + dy
+            elif last_control and last_control[2] == "Q":
+                x1, y1 = 2 * x - last_control[0], 2 * y - last_control[1]
+            else:
+                x1, y1 = x, y
+            x, y = number() + dx, number() + dy
+            segments.append(("Q", x1, y1, x, y))
+            last_control = (x1, y1, "Q")
+        elif c == "A":
+            rx, ry, rotation = abs(number()), abs(number()), number()
+            large, sweep = flag(), flag()
+            x, y = number() + dx, number() + dy
+            segments.append(("A", rx, ry, rotation, large, sweep, x, y))
+            last_control = None
+    return segments
+
+
+def subpaths(segments):
+    """Split into lists that each begin with "M"; closed ones end with "Z"."""
+    result = []
+    for segment in segments:
+        if segment[0] == "M":
+            result.append([segment])
+        elif not result:
+            result.append([("M", 0.0, 0.0), segment])
+        elif result[-1][-1][0] == "Z":  # drawing on after Z starts from the subpath's start
+            result.append([result[-1][0], segment])
+        else:
+            result[-1].append(segment)
+    return [s for s in result if len(s) > 1]
+
+
+def path_text(segments):
+    return " ".join(" ".join([s[0]] + [f"{v:.6g}" if isinstance(v, float) else str(v) for v in s[1:]]) for s in segments)
+
+
+def arc_points(x0, y0, rx, ry, rotation, large, sweep, x, y, steps=16):
+    """Points along an SVG arc, by the spec's endpoint-to-centre conversion."""
+    if rx == 0 or ry == 0 or (x0, y0) == (x, y):
+        return [(x, y)]
+    phi = math.radians(rotation)
+    cos, sin = math.cos(phi), math.sin(phi)
+    x1 = cos * (x0 - x) / 2 + sin * (y0 - y) / 2
+    y1 = -sin * (x0 - x) / 2 + cos * (y0 - y) / 2
+    scale = (x1 / rx) ** 2 + (y1 / ry) ** 2
+    if scale > 1:
+        rx, ry = rx * math.sqrt(scale), ry * math.sqrt(scale)
+    numerator = rx * rx * ry * ry - rx * rx * y1 * y1 - ry * ry * x1 * x1
+    root = math.sqrt(max(0.0, numerator / (rx * rx * y1 * y1 + ry * ry * x1 * x1)))
+    if large == sweep:
+        root = -root
+    cx1, cy1 = root * rx * y1 / ry, -root * ry * x1 / rx
+    cx = cos * cx1 - sin * cy1 + (x0 + x) / 2
+    cy = sin * cx1 + cos * cy1 + (y0 + y) / 2
+    start = math.atan2((y1 - cy1) / ry, (x1 - cx1) / rx)
+    delta = math.atan2((-y1 - cy1) / ry, (-x1 - cx1) / rx) - start
+    if sweep and delta < 0:
+        delta += 2 * math.pi
+    elif not sweep and delta > 0:
+        delta -= 2 * math.pi
+    return [(cx + rx * math.cos(start + delta * k / steps) * cos - ry * math.sin(start + delta * k / steps) * sin,
+             cy + rx * math.cos(start + delta * k / steps) * sin + ry * math.sin(start + delta * k / steps) * cos)
+            for k in range(1, steps + 1)]
+
+
+def sampled(subpath):
+    """Points along a subpath, its curves sampled."""
+    points = []
+    x = y = 0.0
+    for s in subpath:
+        if s[0] in "ML":
+            x, y = s[1], s[2]
+            points.append((x, y))
+        elif s[0] == "C":
+            for k in range(1, 9):
+                t = k / 8
+                points.append(tuple((1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3 * p3
+                                    for p0, p1, p2, p3 in ((x, s[1], s[3], s[5]), (y, s[2], s[4], s[6]))))
+            x, y = s[5], s[6]
+        elif s[0] == "Q":
+            for k in range(1, 9):
+                t = k / 8
+                points.append(tuple((1 - t) ** 2 * p0 + 2 * (1 - t) * t * p1 + t * t * p2
+                                    for p0, p1, p2 in ((x, s[1], s[3]), (y, s[2], s[4]))))
+            x, y = s[3], s[4]
+        elif s[0] == "A":
+            points += arc_points(x, y, *s[1:])
+            x, y = s[6], s[7]
+    return points
+
+
+def signed_area(subpath):
+    points = sampled(subpath)
+    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(points, points[1:] + points[:1])) / 2
+
+
+def inside(point, polygon):
+    """Whether a point is inside a polygon, by ray crossing."""
+    x, y = point
+    result = False
+    for (x1, y1), (x2, y2) in zip(polygon, polygon[1:] + polygon[:1]):
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            result = not result
+    return result
+
+
+def nonzero(holder, closed, emit):
+    """A nonzero fill as [id, [child ids]] parts, each a contour less its children.
+
+    OpenSCAD fills even-odd. Where contours do not cross, each sits inside a parent,
+    and the region inside a contour but outside its children winds by the sum of its
+    own direction and its ancestors'; it is filled where that sum is not zero.
+    """
+    polygons = [sampled(p) for p in closed]
+    areas = [signed_area(p) for p in closed]
+    parent = []
+    for k, polygon in enumerate(polygons):
+        around = [j for j in range(len(polygons)) if j != k and abs(areas[j]) > abs(areas[k]) and inside(polygon[0], polygons[j])]
+        parent.append(min(around, key=lambda j: abs(areas[j])) if around else None)
+
+    def winding(k):
+        return (1 if areas[k] > 0 else -1) + (winding(parent[k]) if parent[k] is not None else 0)
+
+    ids = [emit(holder, p, "fill:#000") for p in closed]
+    return [[ids[k], [ids[j] for j in range(len(closed)) if parent[j] == k]] for k in range(len(closed)) if winding(k) != 0]
+
+
+def open_stroke(subpath):
+    """A closed subpath as an open one that runs back to its start and repeats
+    its first segment, so the two ends overlap inside the stroke."""
+    if subpath[-1][0] != "Z":
+        return subpath
+    body = subpath[:-1]
+    if len(body) < 2:
+        return body
+    start, end = body[0][1:3], body[-1][-2:]
+    back = [("L",) + tuple(start)] if tuple(end) != tuple(start) else []
+    return body + back + [body[1]]
+
+
+def length(value):
+    return float(re.sub(r"[a-z%]+$", "", value.strip()))
+
+
+def shape_segments(element):
+    """A shape's outline as path segments."""
+    t = tag(element)
+
+    def get(name):
+        return length(element.get(name, "0"))
+
+    if t == "path":
+        return parse_path(element.get("d", ""))
+    if t == "rect":
+        x, y, w, h = get("x"), get("y"), get("width"), get("height")
+        rx, ry = element.get("rx"), element.get("ry")
+        rx = length(rx) if rx else (length(ry) if ry else 0.0)
+        ry = length(ry) if ry else rx
+        rx, ry = min(rx, w / 2), min(ry, h / 2)
+        if not rx or not ry:
+            return [("M", x, y), ("L", x + w, y), ("L", x + w, y + h), ("L", x, y + h), ("Z",)]
+
+        def corner(px, py):
+            return ("A", rx, ry, 0.0, 0, 1, px, py)
+
+        return [("M", x + rx, y), ("L", x + w - rx, y), corner(x + w, y + ry), ("L", x + w, y + h - ry),
+                corner(x + w - rx, y + h), ("L", x + rx, y + h), corner(x, y + h - ry), ("L", x, y + ry),
+                corner(x + rx, y), ("Z",)]
+    if t in ("circle", "ellipse"):
+        cx, cy = get("cx"), get("cy")
+        rx, ry = (get("r"), get("r")) if t == "circle" else (get("rx"), get("ry"))
+        return [("M", cx + rx, cy), ("A", rx, ry, 0.0, 0, 1, cx - rx, cy), ("A", rx, ry, 0.0, 0, 1, cx + rx, cy), ("Z",)]
+    if t in ("polygon", "polyline"):
+        values = [float(v) for v in re.findall(NUMBER, element.get("points", ""))]
+        points = list(zip(values[::2], values[1::2]))
+        if not points:
+            return []
+        return [("M",) + points[0]] + [("L",) + p for p in points[1:]] + ([("Z",)] if t == "polygon" else [])
+    if t == "line":
+        return [("M", get("x1"), get("y1")), ("L", get("x2"), get("y2"))]
+    return []
+
+
+# The walk
+
+def flatten(source):
+    code = source.stem
+    palette = {name: channels(hex.lower()) for name, hex in scad_literal("palette")}
+    raised = next(s for s in scad_literal("schemes") if s[0] == code[0])[2]
+
+    tree = ET.parse(source)
+    root = tree.getroot()
+    rules = css_rules(tree)
+    ids = {e.get("id"): e for e in root.iter() if e.get("id")}
+    out = ET.Element(SVG + "svg", {k: v for k, v in root.attrib.items() if k in ("width", "height", "viewBox")})
+    areas = []  # [colour, [[id, [hole ids]], ...], [clip ids]]
+    clips = {}  # id() of a clipped element -> its clip group's id
+    counter = {"s": 0, "c": 0}
+
+    def new_id(prefix):
+        counter[prefix] += 1
+        return f"{prefix}{counter[prefix] - 1}"
+
+    def emit(parent, segments, style):
+        element = ET.SubElement(parent, SVG + "path", {"id": new_id("s"), "d": path_text(segments), "style": style})
+        return element.get("id")
+
+    def clip_group(element, parent, url):
+        match = re.fullmatch(r"url\(#([^)]+)\)", url.strip())
+        target = ids.get(match[1]) if match else None
+        if target is None or target.get("clipPathUnits", "userSpaceOnUse") != "userSpaceOnUse":
+            sys.exit(f"{code}: unsupported clip-path {url}")
+        if id(element) not in clips:
+            # In the clipped element's own coordinates, so beside it, with its transform.
+            group = ET.SubElement(parent, SVG + "g", {"id": new_id("c")})
+            if element.get("transform"):
+                group.set("transform", element.get("transform"))
+            for child in target.iter():
+                if tag(child) in SHAPES and shape_segments(child):
+                    clip_shape = ET.SubElement(group, SVG + "path", {"d": path_text(shape_segments(child))})
+                    if child.get("transform"):
+                        clip_shape.set("transform", child.get("transform"))
+            clips[id(element)] = group.get("id")
+        return clips[id(element)]
+
+    def walk(element, parent, inherited, clip_ids):
+        t = tag(element)
+        style = own_style(element, rules)
+        if style.get("display") == "none" or style.get("opacity", "1").strip() in ("0", "0.0"):
+            return
+        mine = dict(inherited)
+        mine.update({k: v for k, v in style.items() if k in INHERITED and v != "inherit"})
+        if style.get("clip-path", "none") != "none":
+            clip_ids = clip_ids + [clip_group(element, parent, style["clip-path"])]
+        if t == "use":
+            target = ids.get((element.get(XLINK) or element.get("href") or "#")[1:])
+            if target is None:
+                return
+            moves = [element.get("transform") or "", f"translate({element.get('x', '0')},{element.get('y', '0')})"]
+            group = ET.SubElement(parent, SVG + "g", {"transform": " ".join(m for m in moves if m)})
+            walk(copy.deepcopy(target), group, mine, clip_ids)
+            return
+        if t in CONTAINERS:
+            group = parent
+            if element is not root:
+                group = ET.SubElement(parent, SVG + "g")
+                if element.get("transform"):
+                    group.set("transform", element.get("transform"))
+            for child in element:
+                walk(child, group, mine, clip_ids)
+            return
+        if t not in SHAPES or mine.get("visibility") == "hidden":
+            return
+        pieces = subpaths(shape_segments(element))
+        if not pieces:
+            return
+        holder = parent
+        if element.get("transform"):
+            holder = ET.SubElement(parent, SVG + "g", {"transform": element.get("transform")})
+        fill = mine.get("fill", "black").lower()
+        if fill != "none" and t != "line" and float(mine.get("fill-opacity", "1")) > 0:
+            if fill.startswith("url("):
+                sys.exit(f"{code}: unsupported fill {fill}")
+            closed = [p if p[-1][0] == "Z" else p + [("Z",)] for p in pieces]
+            if mine.get("fill-rule", "nonzero") == "nonzero" and len(closed) > 1:
+                parts = nonzero(holder, closed, emit)
+            else:
+                parts = [[emit(holder, [s for p in closed for s in p], "fill:#000"), []]]
+            areas.append([nearest(fill, palette), parts, clip_ids])
+        stroke = mine.get("stroke", "none").lower()
+        width = length(mine.get("stroke-width", "1"))
+        if stroke != "none" and width > 0 and float(mine.get("stroke-opacity", "1")) > 0:
+            if stroke.startswith("url("):
+                sys.exit(f"{code}: unsupported stroke {stroke}")
+            ends = ";".join(f"{k}:{mine[k]}" for k in ("stroke-linecap", "stroke-linejoin", "stroke-miterlimit") if k in mine)
+            style = f"fill:none;stroke:#000;stroke-width:{width:.6g}" + (f";{ends}" if ends else "")
+            segments = [s for p in pieces for s in open_stroke(p)]
+            areas.append([nearest(stroke, palette), [[emit(holder, segments, style), []]], clip_ids])
+
+    walk(root, out, {}, [])
+    if not any(a[0] in raised for a in areas):
+        sys.exit(f"{code}: no area in a raised colour")
     ET.register_namespace("", SVG[1:-1])
-    for target in targets:
-        page = ET.parse(target)
-        root = page.getroot()
-        if root.get("viewBox") is None:  # a page sized in user units
-            root.set("viewBox", f"0 0 {float(root.get('width'))} {float(root.get('height'))}")
-        _, _, w, h = map(float, root.get("viewBox").split())
-        root.set("width", f"{WIDTH}mm")
-        root.set("height", f"{WIDTH * (aspect or h / w)}mm")
-        root.set("preserveAspectRatio", "none")  # a few sources are drawn slightly too tall
-        page.write(target)
+    ET.ElementTree(out).write(OUT / f"{code}.svg")
+    return {"code": code, "areas": areas}
+
+
+# The index
+
+def scad_row(row):
+    def area(a):
+        parts = ", ".join(f'["{p[0]}", {json.dumps(p[1])}]' for p in a[1])
+        clip_ids = ", ".join(f'"{c}"' for c in a[2])
+        return f'["{a[0]}", [{parts}], [{clip_ids}]]'
+    frame = ", ".join(f"{v:.9g}" for v in row["frame"])
+    return f'["{row["code"]}", [{frame}], [{", ".join(area(a) for a in row["areas"])}]]'
+
+
+def write_index(rows):
+    text = "// Generated by flatten.py: [code, box of all areas [x, y, width, height],\n"
+    text += "// areas in paint order as [colour, [[id, [ids of holes cut from it]], ...], [clip ids]]]\n"
+    text += "signs = [\n" + ",\n".join(scad_row(rows[c]) for c in sorted(rows)) + "\n];\n"
+    (OUT / "index.scad").write_text(text)
+
+
+def measure(code):
+    """The box of the sign's areas, as OpenSCAD's own summary of the geometry gives it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        scad = Path(tmp) / "frame.scad"
+        scad.write_text(f'use <{ROOT / "sign.scad"}>\noutline("{code}");\n')
+        result = subprocess.run(["openscad", "--quiet", "--summary", "all", "--summary-file", "-",
+                                 "-o", str(Path(tmp) / "frame.svg"), str(scad)], capture_output=True, text=True)
+    if result.returncode or not result.stdout.strip().startswith("{"):
+        sys.exit(f"{code}: openscad could not measure the outline:\n{result.stderr}")
+    box = json.loads(result.stdout)["geometry"]["bounding_box"]
+    return box["min"][:2] + box["size"][:2]
+
+
+def main():
+    sources = [Path(p) for p in sys.argv[1:]]
+    OUT.mkdir(exist_ok=True)
+    rows = {p.stem: json.loads(p.read_text()) for p in OUT.glob("*.json")}
+    rows = {c: r for c, r in rows.items() if (ROOT / "source" / f"{c}.svg").exists()}
+    newest = max((ROOT / "flatten.py").stat().st_mtime, (ROOT / "sign.scad").stat().st_mtime)
+    changed = []
+    for source in sources:
+        done = OUT / f"{source.stem}.json"
+        if source.stem in rows and done.stat().st_mtime > max(source.stat().st_mtime, newest):
+            continue
+        print(source)
+        rows[source.stem] = flatten(source) | {"frame": [0, 0, 1, 1]}
+        changed.append(source.stem)
+    write_index(rows)  # outline() in sign.scad reads the areas before their boxes exist
+    for code in changed:
+        rows[code]["frame"] = measure(code)
+        (OUT / f"{code}.json").write_text(json.dumps(rows[code]))
+    write_index(rows)
+
+
+if __name__ == "__main__":
+    main()

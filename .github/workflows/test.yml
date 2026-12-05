@@ -1,5 +1,5 @@
-# Runs `just check` (checksums and formatting) and `just test`, which builds every
-# sign and checks its 3MF.
+# Runs `just check` (checksums, formatting, the Customizer list) and `just test`,
+# which builds every sign and checks its 3MF.
 
 name: Test
 
@@ -22,19 +22,17 @@ jobs:
     env:
       OPENSCAD_SNAPSHOT: "2026.10.15"
       OPENSCAD_SHA256: "9d26e390d3a5c94f2e304d94d7b2eff77fb11fcd25829f2814de147ba92ac363"
-      INKSCAPE_URL: "https://inkscape.org/gallery/item/56343/Inkscape-ebf0e94-x86_64.AppImage"
-      INKSCAPE_SHA256: "99c333c03ce77e207942ddcd5c8a5b77cde89959a23651bc7872ae880cf4ba6b"
     steps:
       - uses: actions/checkout@v7
 
-      # Both AppImages, cached under their checksums, so a run downloads one only
-      # when the cache is empty: inkscape.org has refused a download with a 403.
-      # The push run on main saves the cache that pull requests restore.
-      - name: Cache the AppImages
+      # The AppImage, cached under its checksum, so a run downloads it only when
+      # the cache is empty. The push run on main saves the cache that pull
+      # requests restore.
+      - name: Cache the AppImage
         uses: actions/cache@v6
         with:
           path: ~/appimages
-          key: appimages-${{ env.OPENSCAD_SHA256 }}-${{ env.INKSCAPE_SHA256 }}
+          key: appimages-${{ env.OPENSCAD_SHA256 }}
 
       # The snapshot the docs engine pins, not apt's 2021.01, so the tests see the
       # same Manifold renderer as the site. Update the date and sha256 together.
@@ -65,24 +63,6 @@ jobs:
           tar -xJf "$RUNNER_TEMP/$name.tar.xz" -C "$RUNNER_TEMP"
           sudo install -m 755 "$RUNNER_TEMP/$name/topiary" /usr/local/bin/topiary
           topiary prefetch openscad
-
-      # Inkscape's version decides flatten.py's output, and the recorded volumes
-      # come from 1.4.2: apt's 1.2.2 gave 14 M signs more white, M004 three
-      # times as much. Pinned by the checksum inkscape.org publishes.
-      - name: Install Inkscape
-        run: |
-          set -euo pipefail
-          mkdir -p ~/appimages
-          [ -f ~/appimages/inkscape.AppImage ] || curl -fsSL --retry 3 -o ~/appimages/inkscape.AppImage "$INKSCAPE_URL"
-          echo "$INKSCAPE_SHA256  $HOME/appimages/inkscape.AppImage" | sha256sum -c -
-          cp ~/appimages/inkscape.AppImage "$RUNNER_TEMP/inkscape.AppImage"
-          chmod +x "$RUNNER_TEMP/inkscape.AppImage"
-          # Its own directory: the OpenSCAD step already extracted to squashfs-root.
-          mkdir "$RUNNER_TEMP/inkscape"
-          (cd "$RUNNER_TEMP/inkscape" && ../inkscape.AppImage --appimage-extract > /dev/null)
-          printf '#!/bin/sh\nexec "%s/inkscape/squashfs-root/AppRun" "$@"\n' "$RUNNER_TEMP" | sudo tee /usr/local/bin/inkscape > /dev/null
-          sudo chmod +x /usr/local/bin/inkscape
-          inkscape --version
 
       - name: Install just
         uses: extractions/setup-just@v4
