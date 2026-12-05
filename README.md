@@ -1,8 +1,9 @@
 # ISO 7010 safety signs
 
 Printable ISO 7010 safety signs generated with OpenSCAD from SVG artwork: a
-plate in the sign's colour with the artwork raised on top. So far the fire
-protection (F), mandatory (M) and warning (W) signs, 178 in all.
+plate in the sign's colour with the artwork raised on top. So far the safe
+condition (E), fire protection (F), mandatory (M) and warning (W) signs, 251 in
+all.
 
 ![W012 electricity sign, rendered](docs/img/sign.png)
 
@@ -15,7 +16,7 @@ Customizer.
 
 | Parameter | Default | What                                           |
 | --------- | ------- | ---------------------------------------------- |
-| `code`    | `W001`  | The sign, a dropdown of all 178 by name        |
+| `code`    | `W001`  | The sign, a dropdown of all 251 by name        |
 | `width`   | 100 mm  | Width of the sign, 20 to 300                   |
 | `plate`   | 2 mm    | Thickness of the plate, 0.4 to 6               |
 | `raised`  | 0.6 mm  | Height of each raised colour, 0.2 to 3         |
@@ -35,6 +36,10 @@ Needs OpenSCAD, Inkscape, Python 3 and just. `just check` and `just test` are
 the checks; `just images` renders the pictures here.
 
 ## The signs
+
+### Safe condition (E): white on green
+
+![The 73 safe condition signs](docs/img/gallery-E.png)
 
 ### Fire protection (F): white on red
 
