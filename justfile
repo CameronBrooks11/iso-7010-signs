@@ -40,9 +40,15 @@ fmt:
 fmt-check:
     git ls-files '*.scad' | xargs -n1 topiary format --check
 
-# Check the source SVGs against their checksums, and the formatting
+# Check the source SVGs against their checksums, the formatting, and the Customizer's sign list
 check: fmt-check
+    #!/usr/bin/env bash
+    set -euo pipefail
     sha256sum --check --quiet source/SHA256SUMS
+    params=$(mktemp --suffix=.json)
+    trap 'rm "$params"' EXIT
+    openscad --export-format param -o "$params" sign.scad
+    python3 tests/check_customizer.py "$params"
 
 # Build every sign and check its parts, size, shape, cut-out and volumes
 test: flatten
