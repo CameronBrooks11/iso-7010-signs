@@ -13,7 +13,9 @@ stacked on top, exported as one part per colour in a 3MF per sign.
 
 - **OpenSCAD**: `sign.scad`, built with `--enable=lazy-union` so each top-level
   part is its own 3MF object
-- **Inkscape** and **Python 3** (stdlib only): `flatten.py`
+- **Inkscape** 1.4 and **Python 3** (stdlib only): `flatten.py`. The recorded
+  volumes come from Inkscape 1.4.2, which CI pins by checksum; another version
+  can flatten differently (1.2.2 fails 14 M signs)
 - **topiary** 0.8.0: `.scad` formatting, 4-space indent in `.topiary/`
 - **just**, **pre-commit** (gitleaks and whitespace hooks)
 
@@ -25,7 +27,7 @@ flatten.py                 # source/<code>.svg → layers/<code>-<k>.svg: outlin
 source/                    # downloaded artwork, SOURCES.tsv (licence, URL), SHA256SUMS
 tests/check_3mf.py         # reads built 3MFs: parts, size, shape, cut-out
 tests/check_customizer.py  # the sign dropdown matches source/, labels intact
-tests/volumes.tsv          # each sign's plate and artwork volume, checked to 0.5%
+tests/volumes.tsv          # each sign's plate and raised part volumes, checked to 0.5%
 docs/gallery.scad          # signs in a grid; just images renders one per category
 docs/img/                  # README pictures, rendered by just images
 layers/, out/              # generated, ignored
@@ -62,7 +64,7 @@ Run `just check && just test` before committing.
   write "Drop – fall", not "Drop (fall)". `just check` compares each label
   with what `openscad --export-format param` reports.
 - A new sign is a row in `source/SOURCES.tsv` plus `just fetch`, which
-  rewrites `SHA256SUMS`, and a `Wnnn:Name` entry in the list on `code` in
+  rewrites `SHA256SUMS`, and a `<code>:Name` entry in the list on `code` in
   `sign.scad`. Look at its build, then record its volumes:
   `python3 tests/check_3mf.py --record out/*.3mf`.
 - A change to `flatten.py` that moves a recorded volume fails `just test`.

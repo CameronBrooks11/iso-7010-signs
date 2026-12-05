@@ -1,9 +1,9 @@
 # ISO 7010 safety signs
 
-Printable ISO 7010 safety signs generated with OpenSCAD from SVG artwork: a
-plate in the sign's colour with the artwork raised on top: all 332 signs of the
-standard, safe condition (E), fire protection (F), mandatory (M), prohibition
-(P) and warning (W).
+Printable ISO 7010 safety signs generated with OpenSCAD from SVG artwork, each a
+plate in the sign's colour with the artwork raised on top. All 332 signs of the
+standard are here: safe condition (E), fire protection (F), mandatory (M),
+prohibition (P) and warning (W).
 
 ![W012 electricity sign, rendered](docs/img/sign.png)
 
@@ -29,12 +29,16 @@ from 2.6 mm, the red sitting on a band of black.
 
 `flatten.py` splits each SVG into one outline per printed colour first, because
 OpenSCAD's import ignores colour. The `schemes` list in `sign.scad` gives each
-category's plate colour and its raised colours, bottom up. To add a sign, put its SVG in `source/`, add it to the list on
-`code` in `sign.scad`, check its build, and record its volumes with
-`python3 tests/check_3mf.py --record out/*.3mf`.
+category's plate colour and its raised colours, bottom up.
 
-Needs OpenSCAD, Inkscape, Python 3 and just. `just check` and `just test` are
-the checks; `just images` renders the pictures here.
+To add a sign, add its row to `source/SOURCES.tsv` and run `just fetch`, add a
+`<code>:Name` entry to the list on `code` in `sign.scad`, check its build, and
+record its volumes with `python3 tests/check_3mf.py --record out/*.3mf`.
+
+Needs OpenSCAD, Inkscape 1.4, Python 3 and just. Inkscape's version decides the
+flattened shapes, and the recorded volumes come from 1.4.2: with 1.2.2, 14 M
+signs fail `just test`. `just check` and `just test` are the checks; `just
+images` renders the pictures here.
 
 ## The signs
 
