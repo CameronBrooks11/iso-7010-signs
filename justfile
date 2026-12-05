@@ -44,7 +44,7 @@ fmt-check:
 check: fmt-check
     sha256sum --check --quiet source/SHA256SUMS
 
-# Build every sign and check its parts, size and cut-out
+# Build every sign and check its parts, size, shape, cut-out and volumes
 test: flatten
     #!/usr/bin/env bash
     set -euo pipefail
