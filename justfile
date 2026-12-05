@@ -50,18 +50,31 @@ check: fmt-check
     openscad --export-format param -o "$params" sign.scad
     python3 tests/check_customizer.py "$params"
 
+# Build every sign into a directory, with sign.scad's defaults
+_render dir: flatten
+    for svg in source/*.svg; do \
+        code=$(basename "$svg" .svg); \
+        openscad --quiet --hardwarnings --enable=lazy-union -D "code=\"$code\"" -o "{{dir}}/$code.3mf" sign.scad; \
+    done
+
 # Build every sign and check its parts, size, shape, cut-out and volumes
-test: flatten
+test:
     #!/usr/bin/env bash
     set -euo pipefail
     dir=$(mktemp -d)
     trap 'rm -r "$dir"' EXIT
-    for svg in source/*.svg; do
-        code=$(basename "$svg" .svg)
-        openscad --quiet --hardwarnings --enable=lazy-union -D "code=\"$code\"" -o "$dir/$code.3mf" sign.scad
-    done
+    just _render "$dir"
     python3 tests/check_3mf.py "$dir"/*.3mf
     echo "$(ls "$dir" | wc -l) signs checked"
+
+# Build every sign and compare its colours with a render of its source; needs ImageMagick
+compare:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir=$(mktemp -d)
+    trap 'rm -r "$dir"' EXIT
+    just _render "$dir"
+    python3 tests/compare_sources.py "$dir"/*.3mf
 
 # Render the README pictures into docs/img/: one sign, and a gallery per category
 images: flatten

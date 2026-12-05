@@ -27,6 +27,7 @@ flatten.py                 # source/<code>.svg → layers/<code>-<k>.svg: outlin
 source/                    # downloaded artwork, SOURCES.tsv (licence, URL), SHA256SUMS
 tests/check_3mf.py         # reads built 3MFs: parts, size, shape, cut-out
 tests/check_customizer.py  # the sign dropdown matches source/, labels intact
+tests/compare_sources.py   # each sign's colours against an Inkscape render of its source
 tests/volumes.tsv          # each sign's plate and raised part volumes, checked to 0.5%
 docs/gallery.scad          # signs in a grid; just images renders one per category
 docs/img/                  # README pictures, rendered by just images
@@ -41,6 +42,7 @@ just test            # build every sign to a temp dir and check each 3MF
 just build           # every sign into out/; options pass to OpenSCAD
 just fmt             # format the .scad files
 just images          # re-render docs/img/
+just compare         # each sign's colours against a render of its source; needs ImageMagick
 just fetch           # download any SVG in SOURCES.tsv that is missing
 ```
 
@@ -65,8 +67,10 @@ Run `just check && just test` before committing.
   with what `openscad --export-format param` reports.
 - A new sign is a row in `source/SOURCES.tsv` plus `just fetch`, which
   rewrites `SHA256SUMS`, and a `<code>:Name` entry in the list on `code` in
-  `sign.scad`. Look at its build, then record its volumes:
-  `python3 tests/check_3mf.py --record out/*.3mf`.
+  `sign.scad`. Run `just compare` and look at its build, then record its
+  volumes: `python3 tests/check_3mf.py --record out/*.3mf`. The record only
+  catches a later change; `just compare` is what catches a sign wrong from the
+  start, as E009 was.
 - A change to `flatten.py` that moves a recorded volume fails `just test`.
   Re-record only after looking at what moved, and say why in the commit.
 
