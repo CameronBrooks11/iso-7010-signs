@@ -15,7 +15,7 @@ is its own element; it imports shapes with fill="none" and, by id, display:none,
 so those are dropped; it ignores clip-path, so each clip is copied out of <defs>
 for sign.scad to intersect with; and it fills every path even-odd, so a nonzero
 path is split into its contours by winding.
-Usage: flatten.py source/W001.svg ...
+Usage: scripts/flatten.py source/W001.svg ...
 """
 import copy
 import json
@@ -29,7 +29,7 @@ from pathlib import Path
 
 SVG = "{http://www.w3.org/2000/svg}"
 XLINK = "{http://www.w3.org/1999/xlink}href"
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "layers"
 SHAPES = {"path", "rect", "circle", "ellipse", "polygon", "polyline", "line"}
 CONTAINERS = {"svg", "g", "a"}
@@ -499,7 +499,7 @@ def main():
     OUT.mkdir(exist_ok=True)
     rows = {p.stem: json.loads(p.read_text()) for p in OUT.glob("*.json")}
     rows = {c: r for c, r in rows.items() if (ROOT / "source" / f"{c}.svg").exists()}
-    newest = max((ROOT / "flatten.py").stat().st_mtime, (ROOT / "sign.scad").stat().st_mtime)
+    newest = max(Path(__file__).stat().st_mtime, (ROOT / "sign.scad").stat().st_mtime)
     changed = []
     for source in sources:
         done = OUT / f"{source.stem}.json"
