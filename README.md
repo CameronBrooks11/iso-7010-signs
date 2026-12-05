@@ -5,7 +5,7 @@ plate in the sign's colour with the artwork raised on top. All 332 signs of the
 standard are here: safe condition (E), fire protection (F), mandatory (M),
 prohibition (P) and warning (W).
 
-![W012 electricity sign, rendered](docs/img/sign.png)
+![W012 electricity sign, rendered](assets/sign.png)
 
 [Pick a sign and preview it in the browser](https://cameronbrooks11.github.io/iso-7010-signs/),
 or build them locally:
@@ -50,23 +50,23 @@ mapped by ImageMagick, so it needs both; run it after adding signs or changing
 
 ### Safe condition (E): white on green
 
-![The 73 safe condition signs](docs/img/gallery-E.png)
+![The 73 safe condition signs](assets/gallery-E.png)
 
 ### Fire protection (F): white on red
 
-![The 19 fire protection signs](docs/img/gallery-F.png)
+![The 19 fire protection signs](assets/gallery-F.png)
 
 ### Mandatory (M): white on blue
 
-![The 72 mandatory signs](docs/img/gallery-M.png)
+![The 72 mandatory signs](assets/gallery-M.png)
 
 ### Prohibition (P): black on white, red ring and bar on top
 
-![The 81 prohibition signs](docs/img/gallery-P.png)
+![The 81 prohibition signs](assets/gallery-P.png)
 
 ### Warning (W): black on yellow
 
-![The 87 warning signs](docs/img/gallery-W.png)
+![The 87 warning signs](assets/gallery-W.png)
 
 ## Artwork
 

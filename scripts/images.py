@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the README pictures into docs/img/: one sign, and a gallery per category.
+"""Render the README pictures into assets/: one sign, and a gallery per category.
 
 Run scripts/flatten.py first, as just does.
 Usage: scripts/images.py
@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-IMG = ROOT / "docs" / "img"
+IMG = ROOT / "assets"
 COLUMNS, PITCH, WIDTH = 10, 110, 1600  # signs per row, mm between them, image pixels across
 
 
@@ -30,7 +30,7 @@ def main():
         listed = "[" + ",".join(f'"{code}"' for code in signs) + "]"
         openscad("-D", f"codes={listed}", f"--imgsize={WIDTH},{WIDTH * height // 1130}", "--projection=o",
                  f"--camera={centre[0]:g},{centre[1]:g},0,0,0,0,{height * 1000 // 398}",
-                 "-o", str(IMG / f"gallery-{category}.png"), str(ROOT / "docs" / "gallery.scad"))
+                 "-o", str(IMG / f"gallery-{category}.png"), str(ROOT / "scripts" / "gallery.scad"))
 
 
 if __name__ == "__main__":
