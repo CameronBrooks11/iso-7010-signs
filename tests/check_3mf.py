@@ -32,7 +32,8 @@ def meshes(path):
         yield box, volume
 
 
-def problems(path, recorded):
+def problems(path, recorded=None):
+    """List what is wrong with one 3MF; with recorded=None, skip the record."""
     parts = list(meshes(path))
     if len(parts) != 2:
         return [f"{len(parts)} objects, expected the plate and the artwork"]
@@ -58,7 +59,9 @@ def problems(path, recorded):
         found.append(f"artwork covers {coverage:.0%} of the plate")
     # Against the record, which catches artwork clipped or added by flattening.
     code = Path(path).stem
-    if code not in recorded:
+    if recorded is None:
+        pass
+    elif code not in recorded:
         found.append(f"no volumes recorded in {RECORDED.name}; check the sign, then --record")
     else:
         for name, volume, expected in zip(("plate", "artwork"), (plate_volume, art_volume), recorded[code]):
@@ -67,19 +70,34 @@ def problems(path, recorded):
     return found
 
 
+def read_record():
+    recorded = {}
+    for number, line in enumerate(RECORDED.read_text().splitlines(), 1):
+        code, *volumes = line.split("\t")
+        if len(volumes) != 2 or code in recorded:
+            sys.exit(f"{RECORDED.name}:{number}: expected one row per sign: code, plate, artwork")
+        recorded[code] = [float(v) for v in volumes]
+    return recorded
+
+
 args = sys.argv[1:]
 if args[:1] == ["--record"]:
-    lines = []
+    # Adds or replaces the rows for the signs given, and only for sound builds.
+    if not args[1:]:
+        sys.exit("--record needs the 3MFs to record")
+    recorded = read_record() if RECORDED.exists() else {}
     for path in args[1:]:
-        volumes = [volume for _, volume in meshes(path)]
-        lines.append("\t".join([Path(path).stem] + [f"{v:.3f}" for v in volumes]))
-    RECORDED.write_text("".join(f"{line}\n" for line in sorted(lines)))
-    sys.exit(0 if args[1:] else 1)
+        found = problems(path)
+        for problem in found:
+            print(f"{path}: {problem}")
+        if found:
+            sys.exit(f"{RECORDED.name} not changed")
+        recorded[Path(path).stem] = [volume for _, volume in meshes(path)]
+    rows = (f"{code}\t{plate:.3f}\t{art:.3f}\n" for code, (plate, art) in sorted(recorded.items()))
+    RECORDED.write_text("".join(rows))
+    sys.exit(0)
 
-recorded = {}
-for line in RECORDED.read_text().splitlines():
-    code, *volumes = line.split("\t")
-    recorded[code] = [float(v) for v in volumes]
+recorded = read_record()
 failed = 0
 for path in args:
     for problem in problems(path, recorded):
